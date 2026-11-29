@@ -2,7 +2,7 @@
 // Cache d'abord : l'app s'ouvre depuis le téléphone même sans réseau.
 // Jamais de mise à jour silencieuse : une nouvelle version s'installe à côté et attend que l'utilisateur
 // touche « Mettre à jour ». À chaque version : changer V (même numéro que APP.version et irm-version.json).
-const V = 'protocoles-irm-1.1';
+const V = 'protocoles-irm-1.2';
 const FILES = ['./', 'index.html', 'protocoles-irm.json', 'irm-vocabulaire.json', 'irm-manifest.webmanifest',
   'irm-icon-192.png', 'irm-icon-512.png', 'irm-icon-180.png'];
 const good = r => r && r.ok && r.type === 'basic' && !r.redirected;

@@ -95,6 +95,7 @@ details.opt{background:var(--opt);border-color:var(--optline)}
 .row{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
 .row:first-child{border-top:0}
 .row .tx{flex:1}
+.row .go{font-size:20px;line-height:1;color:var(--mute);padding:0 2px}
 .big{font-size:18px;font-weight:700;margin:4px 0}
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer;font-weight:600;text-decoration:none;color:var(--ink);margin:4px 6px 0 0}
 .btn.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
@@ -156,10 +157,11 @@ table.uw td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
 <script>
 'use strict';
 const APP = {
-  version: '1.1',
+  version: '1.2',
   livre: '29 novembre 2026',
   // « Quoi de neuf » : 3–5 lignes par version (fiches modifiées)
   versions: [
+    {v: '1.2', date: '29/11/2026', notes: ['Ligne Enfant : chaque fiche pédiatrique citée (ex. P34 → P111, P109, M58) a sa propre ligne à toucher, avec son titre ; les petites étiquettes étaient trop petites pour le pouce.']},
     {v: '1.1', date: '29/11/2026', notes: ['Livre corrigé : 4 sources ajoutées (Abdomen [21] et [22], Pelvis [24], Cœur [9]).',
       '74 fiches modifiées : Encéphale P1, P3–P5, P8–P15 · Selle, base du crâne P17–P19, P21 · Face et cou P27–P31 · Rachis P32, P34, P36–P38 · MSK P44, P48–P50, P54–P55, P57.',
       'Suite : Abdomen P59–P63, P66 · Pelvis P75–P76, P78 · Cœur P83, P87–P88, P93–P94 · Vaisseaux P95–P98, P100, P102–P103 · Pédiatrie P105, P107–P111, P113–P117, P121, P123 · Thorax P133–P136 · Corps entier P137–P138, P140.',
@@ -443,7 +445,10 @@ function protoView(p, ctx) {
   const ret = p.a_retenir.length ? `<details class="fold"><summary>À retenir</summary><div class="body"><ul>${p.a_retenir.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : '';
   const enfP = p.enfant_label === 'Enfant' && /\bP\d{1,3}\b/.test(p.enfant);
   const enf = enfP ? '' : `<details class="fold"><summary>${E(p.enfant_label)}</summary><div class="body">${rich(p.enfant)}</div></details>`;
-  const enfLine = enfP ? `<div class="info"><b>Enfant :</b> <span class="clip" data-clip>${rich(p.enfant)}</span></div>` : '';
+  // fiches citées par la ligne Enfant : une ligne pleine largeur par fiche (cible au pouce, titre du livre)
+  const enfRefs = enfP ? [...new Set(p.enfant.match(/\b[PM]\d{1,3}\b/g) || [])].filter(x => P[x] || M[x]) : [];
+  const enfLine = enfP ? `<div class="info"><b>Enfant :</b> <span class="clip" data-clip>${rich(p.enfant)}</span>${enfRefs.map(x =>
+    `<div class="row" data-href="#/${x}"><span class="tag ${x[0] === 'P' ? 'tP' : 'tM'}">${x}</span><span class="tx clip" data-clip>${E(P[x] ? P[x].titre : M[x].nom)}</span><span class="go">›</span></div>`).join('')}</div>` : '';
   const srcs = CH[p.chapitre].sources.filter(s => p.sources_citees.includes(s.n));
   const why = `<details class="fold"><summary>Pourquoi / Sources</summary><div class="body"><ul>${p.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>
     <div class="bt" style="margin-top:10px">Sources (numérotation du chapitre ${E(chap(p.chapitre))})</div><ol class="src">${srcs.map(s => `<li value="${s.n}">${E(s.titre)} ${/^https?:/.test(s.lien) ? `<a href="${E(s.lien)}" target="_blank" rel="noopener">lien</a>` : E(s.lien)}</li>`).join('')}</ol></div></details>`;
