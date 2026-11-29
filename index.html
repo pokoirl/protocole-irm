@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Protocoles IRM</title>
+<meta name="theme-color" content="#10202e">
+<link rel="manifest" href="irm-manifest.webmanifest">
+<link rel="icon" href="irm-icon-192.png">
+<link rel="apple-touch-icon" href="irm-icon-180.png">
+<style>
+/* VOICE: console de garde — réponse d'abord, le reste replié
+   COLOUR and TYPE: encre sur papier clair, bleu nuit, jaune « deux options » du livre ; police système
+   LAYOUT: une colonne, blocs de 1–2 lignes, au pouce */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f4,#11161b);--card:light-dark(#fff,#1a2128);--ink:light-dark(#0f1720,#e7ecf0);--mute:light-dark(#5a6670,#98a4ad);--line:light-dark(#d6dce1,#2b343c);--acc:light-dark(#1d4f86,#7fb3ee);--accbg:light-dark(#e7eff8,#17283a);--key:light-dark(#9a2a17,#ff8a72);--opt:light-dark(#fff6d6,#2e2812);--optline:light-dark(#e0c35a,#7a6624);--warn:light-dark(#8a4b00,#f2b35c);--warnbg:light-dark(#fdf1df,#2d2314);--ok:light-dark(#176b3a,#6fd39a);--okbg:light-dark(#e5f5ea,#15281c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+button,input{font:inherit;color:inherit}
+a{color:var(--acc)}
+.wrap{max-width:720px;margin:0 auto;padding:0 12px 40px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 8px) 0 6px}
+.hbar{display:flex;align-items:center;gap:8px;max-width:720px;margin:0 auto;padding:0 12px}
+.hbar h1{font-size:19px;margin:0;flex:1}
+.hbar h1 a{color:inherit;text-decoration:none}
+.ver{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:2px 8px;background:none;cursor:pointer}
+.menu-btn{border:1px solid var(--line);background:var(--card);border-radius:10px;min-width:44px;min-height:40px;cursor:pointer;font-size:18px}
+.tabs{display:flex;gap:4px;max-width:720px;margin:8px auto 0;padding:0 12px}
+.tabs button{flex:1;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.search{max-width:720px;margin:8px auto 0;padding:0 12px}
+.field{position:relative}
+.field input{width:100%;min-height:46px;padding:10px 40px 10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card);font-size:16px}
+.field input:focus{outline:3px solid var(--acc);outline-offset:0}
+.clear{position:absolute;right:4px;top:4px;width:38px;height:38px;border:0;background:none;font-size:18px;color:var(--mute);cursor:pointer}
+.step{font-size:12px;color:var(--mute);font-weight:600;margin:8px 2px 4px;text-transform:uppercase;letter-spacing:.04em}
+.chosen{display:flex;align-items:center;gap:8px;background:var(--accbg);border:1px solid var(--line);border-radius:11px;padding:8px 10px;font-weight:600}
+.chosen span{flex:1}
+.chosen button{border:0;background:none;font-size:16px;cursor:pointer;color:var(--mute)}
+.sugs{list-style:none;margin:6px 0 0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.sugs:empty{display:none}
+.sugs li{border-top:1px solid var(--line)}
+.sugs li:first-child{border-top:0}
+.sugs button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;cursor:pointer}
+.sugs button:active,.sugs button:hover{background:var(--accbg)}
+.sugs .t{display:block;font-weight:600;line-height:1.3}
+.sugs .s{display:block;font-size:13px;color:var(--mute);line-height:1.3;margin-top:2px}
+.sugs .out{color:var(--warn)}
+.sugs .hd{padding:6px 12px;font-size:12px;color:var(--mute);background:var(--bg)}
+.amb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;font-size:13px;color:var(--mute)}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:36px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card)}
+main{margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:10px}
+.dec h2{font-size:17px;margin:0 0 4px;line-height:1.25}
+.dec .l{font-size:15px}
+.dec .l b{font-weight:700}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;vertical-align:1px;text-decoration:none}
+.tP{background:var(--ink);color:var(--card)}
+.tM{background:var(--acc);color:var(--card)}
+.tB{background:var(--line);color:var(--ink)}
+.small{font-size:13px;color:var(--mute)}
+.alert{background:var(--warnbg);border:1px solid var(--warn);color:var(--ink);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:15px}
+.alert b{color:var(--warn)}
+.info{background:var(--accbg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:15px}
+.bt{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:0 0 6px}
+ul.chk{list-style:none;margin:0;padding:0}
+ul.chk li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
+ul.chk li:first-child{border-top:0}
+ul.chk input{width:22px;height:22px;flex:none;margin-top:1px}
+.clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.clip.open{display:block;-webkit-line-clamp:unset}
+.key{font-size:11px;font-weight:700;color:var(--key);border:1px solid var(--key);border-radius:5px;padding:0 4px;margin-left:4px;white-space:nowrap}
+.added{font-size:11px;font-weight:700;color:var(--ok);border:1px solid var(--ok);border-radius:5px;padding:0 4px;margin-left:4px}
+.rm{border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer;padding:0 4px;flex:none}
+.mods{list-style:none;margin:8px 0 0;padding:0}
+.mods li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.mods .tx{flex:1}
+.mods .seq{font-weight:600}
+.mods .why{font-size:13px;color:var(--mute)}
+.mods button.add{flex:none;border:1px solid var(--acc);color:var(--acc);background:none;border-radius:9px;min-height:36px;padding:0 10px;cursor:pointer;font-weight:600}
+.mods button.add[disabled]{border-color:var(--line);color:var(--mute)}
+.none{color:var(--mute);font-size:14px;padding:6px 0}
+details.fold{background:var(--card);border:1px solid var(--line);border-radius:13px;margin-bottom:8px}
+details.fold>summary{list-style:none;cursor:pointer;padding:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"+";color:var(--mute);font-size:20px;font-weight:400}
+details.fold[open]>summary::after{content:"–"}
+details.fold .body{padding:0 12px 12px}
+details.opt{background:var(--opt);border-color:var(--optline)}
+.body ul{margin:0;padding-left:18px}
+.body li{margin:4px 0}
+.nc{font-style:italic;background:var(--warnbg);border-radius:4px;padding:0 3px}
+.src li{font-size:14px;margin:6px 0;word-break:break-word}
+.foot{font-size:14px;color:var(--mute);margin:12px 2px}
+.row{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.row:first-child{border-top:0}
+.row .tx{flex:1}
+.big{font-size:18px;font-weight:700;margin:4px 0}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer;font-weight:600;text-decoration:none;color:var(--ink);margin:4px 6px 0 0}
+.btn.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.home h2{font-size:16px;margin:4px 0 6px}
+.home p{margin:4px 0;color:var(--mute);font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:12px}
+.modal .card{max-width:560px;width:100%;max-height:85vh;overflow:auto;margin:0}
+.modal h2{margin:0 0 8px;font-size:18px}
+.upd{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:var(--ink);color:var(--card);border-radius:13px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:15}
+.upd span{flex:1}
+.upd button{border:0;border-radius:9px;min-height:38px;padding:0 12px;font-weight:700;background:var(--card);color:var(--ink);cursor:pointer}
+.hide{display:none!important}
+.menu a,.menu button.lk{display:block;width:100%;text-align:left;padding:12px 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-decoration:none;font-size:16px;cursor:pointer}
+.menu a:first-of-type{border-top:0}
+label.fl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 4px}
+table.uw{width:100%;border-collapse:collapse;font-size:14px}
+table.uw td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
+</style>
+</head>
+<body>
+<header>
+  <div class="hbar">
+    <h1><a href="#/">Protocoles IRM</a></h1>
+    <button class="ver" id="verBtn" type="button" title="Version">v—</button>
+    <button class="menu-btn" id="menuBtn" type="button" aria-label="Menu">☰</button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="sit" aria-selected="true">Situation</button>
+    <button role="tab" data-tab="ex" aria-selected="false">Examen demandé</button>
+    <button role="tab" data-tab="num" aria-selected="false">N° de fiche</button>
+  </div>
+  <div class="search">
+    <div id="pSit">
+      <div class="field"><input id="qSit" type="text" autocomplete="off" placeholder="Situation clinique (ex. lombalgie déficit)" enterkeyhint="search"><button class="clear" data-clear="qSit" type="button" aria-label="Effacer">✕</button></div>
+      <div class="amb" id="ambSit"></div>
+      <ul class="sugs" id="sSit"></ul>
+    </div>
+    <div id="pEx" class="hide">
+      <div class="step">1. Examen demandé</div>
+      <div id="exChosen" class="chosen hide"><span id="exName"></span><button type="button" id="exClear" aria-label="Changer d'examen">✕</button></div>
+      <div id="exField" class="field"><input id="qEx" type="text" autocomplete="off" placeholder="ex. IRM lombosacrée, IRM abdominale"><button class="clear" data-clear="qEx" type="button" aria-label="Effacer">✕</button></div>
+      <ul class="sugs" id="sEx"></ul>
+      <div id="indBox" class="hide">
+        <div class="step">2. Indication</div>
+        <div class="field"><input id="qInd" type="text" autocomplete="off" placeholder="ex. NCB, douleur, masse" enterkeyhint="search"><button class="clear" data-clear="qInd" type="button" aria-label="Effacer">✕</button></div>
+        <div class="amb" id="ambInd"></div>
+        <ul class="sugs" id="sInd"></ul>
+      </div>
+    </div>
+    <div id="pNum" class="hide">
+      <div class="field"><input id="qNum" type="text" autocomplete="off" placeholder="P47 ou M12" enterkeyhint="go" autocapitalize="characters"><button class="clear" data-clear="qNum" type="button" aria-label="Effacer">✕</button></div>
+      <ul class="sugs" id="sNum"></ul>
+    </div>
+  </div>
+</header>
+<div class="wrap"><main id="main"><p class="small">Chargement…</p></main></div>
+<div id="upd" class="upd hide" role="status"><span id="updTxt">Mise à jour disponible</span><button type="button" id="updBtn">Mettre à jour</button></div>
+<div id="modal" class="modal hide"><div class="card" id="modalCard"></div></div>
+<script>
+'use strict';
+const APP = {
+  version: '1.1',
+  livre: '29 novembre 2026',
+  // « Quoi de neuf » : 3–5 lignes par version (fiches modifiées)
+  versions: [
+    {v: '1.1', date: '29/11/2026', notes: ['Livre corrigé : 4 sources ajoutées (Abdomen [21] et [22], Pelvis [24], Cœur [9]).',
+      '74 fiches modifiées : Encéphale P1, P3–P5, P8–P15 · Selle, base du crâne P17–P19, P21 · Face et cou P27–P31 · Rachis P32, P34, P36–P38 · MSK P44, P48–P50, P54–P55, P57.',
+      'Suite : Abdomen P59–P63, P66 · Pelvis P75–P76, P78 · Cœur P83, P87–P88, P93–P94 · Vaisseaux P95–P98, P100, P102–P103 · Pédiatrie P105, P107–P111, P113–P117, P121, P123 · Thorax P133–P136 · Corps entier P137–P138, P140.',
+      'Ligne de décision : P29 passe à « sans injection » ; gado d\'un module affiché sur les 37 fiches sans injection du socle ; renvoi « Deux options » retiré de 11 fiches où le cadre ne cite qu\'un « sans gado » ou un scanner sans injection.',
+      'Index : 391 lignes (6 situations nouvelles ou reformulées).']},
+    {v: '1.0', date: '29/11/2026', notes: ['Première version : 140 protocoles, 80 modules, 389 situations du livre du 29 novembre 2026 (correctif NCB cervicale inclus).']}
+  ]
+};
+const INJECTION_APP = 'https://pokoirl.github.io/injection-esur/';
+const $ = id => document.getElementById(id);
+const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let D, V, P = {}, M = {}, CH = {}, EXAM = {}, DOCS = [], EXDOCS = [];
+
+/* ---------------- texte : normalisation, recherche tolérante ---------------- */
+const STOP = new Set('de du des la le les l d un une et ou a au aux en pour par sur chez dans d l qu que qui est'.split(' '));
+function norm(s) {
+  return String(s).toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[’'`]/g, ' ').replace(/[^a-z0-9<>≥≤]+/g, ' ').trim();
+}
+function stem(w) { return w.length > 4 ? w.replace(/(es|s|x)$/, '') : w; }
+function toks(s) { return norm(s).split(' ').filter(w => w && !STOP.has(w)).map(stem); }
+function lev(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, cur[j]);
+    }
+    if (best > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function tokScore(q, dt) {
+  let best = 0;
+  for (const t of dt) {
+    if (t === q) return 3;
+    if (q.length >= 3 && t.startsWith(q)) best = Math.max(best, 2.2);
+    else if (t.length >= 4 && q.startsWith(t)) best = Math.max(best, 1.6);
+    else if (q.length >= 5 && best < 1.5) {
+      const m = q.length >= 8 ? 2 : 1;
+      if (lev(q, t, m) <= m) best = Math.max(best, 1.4);
+    }
+  }
+  return best;
+}
+// abréviations : dans le texte du livre (casse respectée) on ajoute les mots en entier ; et l'inverse
+let ABBR = {}, ABBR_N = [], AMB = {};
+function docTokens(text) {
+  const out = new Set(toks(text));
+  for (const m of String(text).matchAll(/\b[A-Z][A-Za-z]{1,6}\b/g)) {
+    const e = ABBR[m[0]]; if (e) toks(e).forEach(t => out.add(t));
+  }
+  const n = ' ' + norm(text) + ' ';
+  for (const [ab, exp] of ABBR_N) if (n.includes(' ' + exp + ' ')) out.add(norm(ab));
+  return [...out];
+}
+function userWords() { return store.get('irm-mots', []); }
+function qGroups(q) {
+  // chaque mot tapé = un groupe ; une abréviation tapée donne son groupe (abréviation OU sa forme longue)
+  const groups = [];
+  for (const w of norm(q).split(' ').filter(x => x && !STOP.has(x))) {
+    const k = Object.keys(ABBR).find(a => norm(a) === w);
+    if (k && ABBR[k]) groups.push({alt: [[stem(w)], toks(ABBR[k])]});
+    else groups.push({alt: [[stem(w)]]});
+  }
+  return groups;
+}
+function scoreDoc(groups, dt) {
+  let m = 0, sc = 0;
+  for (const g of groups) {
+    let best = 0;
+    for (const alt of g.alt) {
+      const s = alt.reduce((a, t) => Math.min(a, tokScore(t, dt)), 9);
+      best = Math.max(best, s === 9 ? 0 : s);
+    }
+    if (best > 0) { m++; sc += best; }
+  }
+  return {m, sc};
+}
+function prepareQuery(q) {
+  let n = ' ' + norm(q) + ' ';
+  const syn = (V.synonymes || []).map(s => [s.mots, s.livre]).concat(userWords().filter(u => u.type !== 'examen').map(u => [u.mot, u.cible]));
+  for (const [a, b] of syn) { const na = ' ' + norm(a) + ' '; if (n.includes(na)) n = n.split(na).join(' ' + norm(b) + ' '); }
+  return n.trim();
+}
+function search(q, docs, limit) {
+  const groups = qGroups(prepareQuery(q));
+  if (!groups.length) return [];
+  const res = [];
+  for (const d of docs) {
+    const r = scoreDoc(groups, d.tk);
+    if (r.m) res.push({d, m: r.m, sc: r.sc, full: r.m === groups.length});
+  }
+  res.sort((a, b) => b.m - a.m || b.sc - a.sc || (a.d.rank || 0) - (b.d.rank || 0) || a.d.len - b.d.len);
+  const full = res.filter(r => r.full);
+  const out = full.length ? full : res.filter(r => r.m >= Math.max(1, groups.length - 1));
+  return out.slice(0, limit || 10).map(r => Object.assign({partial: !r.full}, r));
+}
+function ambiguous(q) {
+  return norm(q).split(' ').map(w => Object.keys(AMB).find(a => norm(a) === w)).filter(Boolean);
+}
+
+/* ---------------- données ---------------- */
+async function load() {
+  const [d, v] = await Promise.all([fetch('protocoles-irm.json').then(r => r.json()), fetch('irm-vocabulaire.json').then(r => r.json())]);
+  D = d; V = v;
+  D.protocoles.forEach(p => P[p.id] = p);
+  D.modules.forEach(m => M[m.id] = m);
+  D.chapitres.forEach(c => CH[c.nom] = c);
+  for (const [k, e] of Object.entries(V.abreviations)) if (e) { ABBR[k] = e; ABBR_N.push([k, norm(e)]); }
+  AMB = V.ambigues || {};
+  V.examens.forEach(x => EXAM[x.id] = x);
+  // documents de recherche : 391 lignes d'index, situations « Pour » des fiches, titres
+  // à score égal : adulte avant pédiatrie (le chip Enfant, phase 3, inversera)
+  const ped = c => c === 'Pédiatrie' ? 0.5 : 0;
+  D.index.forEach((r, i) => DOCS.push({type: 'row', i, text: r.situation, tk: docTokens(r.situation + ' ' + r.groupe + (r.chapitre === 'Pédiatrie' ? ' enfant pédiatrie' : '')), len: r.situation.length, rank: ped(r.chapitre),
+    P: r.P}));
+  D.protocoles.forEach(p => {
+    p.pour.split(' · ').forEach(s => DOCS.push({type: 'pour', id: p.id, text: s, tk: docTokens(s + (p.chapitre === 'Pédiatrie' ? ' enfant pédiatrie' : '')), len: s.length, rank: 1 + ped(p.chapitre), P: [p.id]}));
+    DOCS.push({type: 'fiche', id: p.id, text: p.titre, tk: docTokens(p.titre + ' ' + p.pour + ' ' + p.chapitre), len: p.titre.length + 200, rank: 2 + ped(p.chapitre), P: [p.id]});
+  });
+  V.examens.forEach(x => x.libelles.concat([x.nom]).forEach(l => EXDOCS.push({id: x.id, text: l, tk: docTokens(l), len: l.length})));
+  userWords().filter(u => u.type === 'examen' && EXAM[u.examen]).forEach(u => EXDOCS.push({id: u.examen, text: u.mot, tk: docTokens(u.mot), len: u.mot.length, user: true}));
+}
+
+/* ---------------- rendu des textes du livre ---------------- */
+function rich(s) {
+  // échappement, puis liens P/M cliquables et label « pratique courante, sans consensus » mis en évidence
+  let h = E(s);
+  h = h.replace(/\b([PM])(\d{1,3})\b/g, (m, a, n) => (a === 'P' ? P : M)[a + n] ? `<a class="tag ${a === 'P' ? 'tP' : 'tM'}" href="#/${a}${n}">${a}${n}</a>` : m);
+  h = h.replace(/(\(?pratique courante,? sans consensus[^.;)]*\)?)/gi, '<span class="nc">$1</span>');
+  return h;
+}
+function chap(name) { return CH[name] ? CH[name].court : name; }
+
+/* ---------------- onglets et saisie ---------------- */
+let TAB = 'sit';
+function setTab(t) {
+  TAB = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  $('pSit').classList.toggle('hide', t !== 'sit'); $('pEx').classList.toggle('hide', t !== 'ex'); $('pNum').classList.toggle('hide', t !== 'num');
+  const f = {sit: 'qSit', ex: EX.id ? 'qInd' : 'qEx', num: 'qNum'}[t]; setTimeout(() => $(f).focus(), 30);
+}
+function sugItem(r, inExam) {
+  const d = r.d;
+  let t = E(d.text), s = '', href = '';
+  if (d.type === 'row') {
+    const row = D.index[d.i];
+    s = `${E(row.protocole)}${row.remarque ? ' · ' + E(row.remarque) : ''} — ${E(chap(row.chapitre))}`;
+    href = '#/r/' + d.i;
+  } else {
+    const p = P[d.id];
+    if (d.type === 'fiche') t = `${p.id} · ${E(p.titre)}`;
+    s = `${p.id} · ${E(d.type === 'fiche' ? 'fiche' : p.titre)} — ${E(chap(p.chapitre))}`;
+    href = '#/' + p.id;
+  }
+  const out = inExam === false ? ' <span class="out">· hors de cet examen</span>' : '';
+  return {t, s: s + out, href};
+}
+function renderSugs(ul, items, head) {
+  ul.innerHTML = (head ? `<li class="hd">${head}</li>` : '') + items.map(it =>
+    `<li><button type="button" data-href="${it.href}"><span class="t">${it.t}</span>${it.s ? `<span class="s">${it.s}</span>` : ''}</button></li>`).join('');
+}
+function ambChips(box, inputId, q) {
+  const a = ambiguous(q);
+  box.innerHTML = a.map(ab => `<span>${E(ab)} :</span>` + AMB[ab].map(m => `<button class="chip" type="button" data-amb="${E(ab)}" data-m="${E(m)}" data-for="${inputId}">${E(m)}</button>`).join('')).join('');
+}
+function onSit() {
+  const q = $('qSit').value;
+  ambChips($('ambSit'), 'qSit', q);
+  if (norm(q).length < 2) { $('sSit').innerHTML = ''; return; }
+  const r = search(q, DOCS, 10);
+  renderSugs($('sSit'), r.map(x => sugItem(x)), r.length && r[0].partial ? 'Correspondance partielle' : (r.length ? '' : 'Aucune situation trouvée'));
+}
+// examen demandé
+const EX = {id: null, label: ''};
+function onEx() {
+  const q = $('qEx').value;
+  if (norm(q).length < 2) { $('sEx').innerHTML = ''; return; }
+  const amb = (V.ambigus_examen || []).filter(a => norm(a.libelle) === norm(q).replace(/\s+$/, ''));
+  const r = search(q, EXDOCS, 30);
+  const seen = new Set(); const items = [];
+  for (const a of amb) a.choix.forEach(id => { if (!seen.has(id)) { seen.add(id); items.push({t: E(EXAM[id].nom), s: `${E(a.libelle)} : à préciser`, href: '#ex:' + id + ':' + encodeURIComponent(EXAM[id].nom)}); } });
+  for (const x of r) { if (seen.has(x.d.id)) continue; seen.add(x.d.id); items.push({t: E(x.d.text), s: x.d.text === EXAM[x.d.id].nom ? `${EXAM[x.d.id].protocoles.length} protocoles` : E(EXAM[x.d.id].nom), href: '#ex:' + x.d.id + ':' + encodeURIComponent(x.d.text)}); if (items.length >= 8) break; }
+  renderSugs($('sEx'), items, items.length ? '' : 'Aucun examen trouvé');
+}
+function chooseExam(id, label) {
+  EX.id = id; EX.label = label;
+  $('exName').textContent = label; $('exChosen').classList.remove('hide'); $('exField').classList.add('hide');
+  $('sEx').innerHTML = ''; $('indBox').classList.remove('hide'); $('qInd').value = ''; $('sInd').innerHTML = '';
+  setTimeout(() => $('qInd').focus(), 30);
+}
+function clearExam() {
+  EX.id = null; $('exChosen').classList.add('hide'); $('exField').classList.remove('hide'); $('indBox').classList.add('hide'); $('qEx').value = ''; $('qEx').focus();
+}
+function targetsIn(d, set) { return (d.P || []).filter(x => set.has(x)); }
+function onInd() {
+  const q = $('qInd').value;
+  ambChips($('ambInd'), 'qInd', q);
+  if (norm(q).length < 2) { $('sInd').innerHTML = ''; return; }
+  const set = new Set(EXAM[EX.id].protocoles);
+  const r = search(q, DOCS, 40);
+  const inside = r.filter(x => targetsIn(x.d, set).length), outside = r.filter(x => !targetsIn(x.d, set).length);
+  const items = inside.slice(0, 7).map(x => sugItem(x, true)).concat(outside.slice(0, 3).map(x => sugItem(x, false)));
+  // le choix ouvre le résultat « examen + indication » (texte choisi = indication)
+  items.forEach((it, k) => { const x = k < Math.min(7, inside.length) ? inside[k] : outside[k - Math.min(7, inside.length)]; it.href = `#/e/${EX.id}/${encodeURIComponent(EX.label)}/${encodeURIComponent(x.d.text)}`; });
+  items.push({t: `Chercher « ${E(q)} » dans ${E(EX.label)}`, s: '', href: `#/e/${EX.id}/${encodeURIComponent(EX.label)}/${encodeURIComponent(q)}`});
+  renderSugs($('sInd'), items, '');
+}
+function onNum() {
+  const q = $('qNum').value.trim().toUpperCase().replace(/\s+/g, '');
+  const m = q.match(/^([PM])(\d{0,3})$/);
+  if (!m) { $('sNum').innerHTML = q ? '<li class="hd">Tapez P suivi du numéro (P1–P140) ou M (M1–M80)</li>' : ''; return; }
+  const list = (m[1] === 'P' ? D.protocoles : D.modules).filter(x => String(x.num).startsWith(m[2]) || !m[2]);
+  list.sort((a, b) => (String(a.num) === m[2] ? -1 : 0) - (String(b.num) === m[2] ? -1 : 0) || a.num - b.num);
+  renderSugs($('sNum'), list.slice(0, 12).map(x => ({t: `${x.id} · ${E(x.titre || x.nom)}`, s: E(chap(x.chapitre)), href: '#/' + x.id})), '');
+}
+
+/* ---------------- écrans ---------------- */
+const main = () => $('main');
+function closeSugs() { ['sSit', 'sEx', 'sInd', 'sNum'].forEach(i => $(i).innerHTML = ''); }
+function go(h) { if (location.hash === h) route(); else location.hash = h; }
+
+function homeView() {
+  main().innerHTML = `<div class="card home">
+    <h2>Trois façons d'entrer</h2>
+    <p><b>Situation</b> : tapez la situation clinique (2–3 lettres suffisent).</p>
+    <p><b>Examen demandé</b> : l'examen écrit sur la demande, puis l'indication ; l'app reste dans cet examen et signale si le livre aurait choisi autrement.</p>
+    <p><b>N° de fiche</b> : P47, M12…</p></div>
+    <p class="small">${D.comptes.protocoles} protocoles · ${D.comptes.modules} modules · ${D.comptes.lignes_index} situations — livre du ${E(D.app.livre)}. Fonctionne hors ligne.</p>`;
+}
+
+function decisionCard(p) {
+  const d = p.decision;
+  const inj = d.injection === 'avec' ? '<b>avec injection</b>' : '<b>sans injection</b>';
+  // gado hors socle : modules de la fiche qui ajoutent du gado, puis renvoi au cadre « Deux options »
+  const mg = d.injection === 'sans' ? (d.modules_gado || []) : [];
+  const parts = mg.map(m => `module ${rich(m.texte)} (${rich(m.si)})`);
+  if (d.option_gado) parts.push('voir « Deux options »');
+  const opt = parts.length ? ' · gado : ' + parts.join(' ; ') : '';
+  const gado = (d.injection === 'avec' || d.option_gado || mg.length)
+    ? `<div class="small" style="margin-top:4px">Gado seulement en l'absence de contre-indication — <a href="${INJECTION_APP}" target="_blank" rel="noopener">app Injection</a></div>` : '';
+  return `<div class="card dec"><h2><span class="tag tP">${p.id}</span>${E(p.titre)}</h2>
+    <div class="l clip" data-clip>IRM ${inj}${opt} · ${rich(d.champ_court)}</div>${gado}</div>`;
+}
+function clipLi(txt, extra, cls) { return `<span class="clip ${cls || ''}" data-clip>${rich(txt)}${extra || ''}</span>`; }
+
+const STATE = {added: []};   // modules ajoutés à la liste (non enregistrés)
+function moduleCandidates(p) {
+  // uniquement les modules de la fiche + ceux du tableau modules × protocoles pour ce protocole
+  const list = p.modules.map((m, k) => ({k: 'f' + k, m: m.m, seq: m.texte, si: m.si, src: 'fiche'}));
+  const onSheet = new Set(p.modules.map(m => m.m).filter(Boolean));
+  p.modules.forEach(m => (m.texte + ' ' + m.si).replace(/\bM(\d{1,3})\b/g, (x) => onSheet.add(x)));
+  p.options.forEach(o => o.replace(/\bM(\d{1,3})\b/g, (x) => onSheet.add(x)));
+  const inSocle = new Set(p.socle.flatMap(s => s.modules));
+  for (const [mid, v] of Object.entries(p.matrice)) {
+    if (v === 'M' && !onSheet.has(mid) && !inSocle.has(mid) && M[mid]) {
+      const f = M[mid].fiches.find(f => f.chapitre === p.chapitre) || M[mid].fiches[0];
+      list.push({k: 't' + mid, m: mid, seq: '+ ' + M[mid].nom, si: f ? f.lignes[0] : '', src: 'tableau'});
+    }
+  }
+  list.forEach(c => {
+    const extra = c.m && M[c.m] ? ' ' + M[c.m].nom + ' ' + M[c.m].fiches.map(f => f.lignes.join(' ')).join(' ') : '';
+    c.tk = docTokens(c.seq + ' ' + c.si + extra);
+    c.tkShort = docTokens(c.seq + ' ' + c.si);
+  });
+  return list;
+}
+function protoView(p, ctx) {
+  STATE.added = []; STATE.p = p; STATE.cands = moduleCandidates(p);
+  const banner = ctx && ctx.banner ? ctx.banner : '';
+  const socle = p.socle.map((s, i) => `<li><input type="checkbox" aria-label="fait">${clipLi(s.texte, s.cle ? ' <span class="key">clé</span>' : '')}</li>`).join('');
+  const opts = p.options.length ? `<details class="fold opt"><summary>Deux options</summary><div class="body"><ul>${p.options.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : '';
+  const ret = p.a_retenir.length ? `<details class="fold"><summary>À retenir</summary><div class="body"><ul>${p.a_retenir.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : '';
+  const enfP = p.enfant_label === 'Enfant' && /\bP\d{1,3}\b/.test(p.enfant);
+  const enf = enfP ? '' : `<details class="fold"><summary>${E(p.enfant_label)}</summary><div class="body">${rich(p.enfant)}</div></details>`;
+  const enfLine = enfP ? `<div class="info"><b>Enfant :</b> <span class="clip" data-clip>${rich(p.enfant)}</span></div>` : '';
+  const srcs = CH[p.chapitre].sources.filter(s => p.sources_citees.includes(s.n));
+  const why = `<details class="fold"><summary>Pourquoi / Sources</summary><div class="body"><ul>${p.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>
+    <div class="bt" style="margin-top:10px">Sources (numérotation du chapitre ${E(chap(p.chapitre))})</div><ol class="src">${srcs.map(s => `<li value="${s.n}">${E(s.titre)} ${/^https?:/.test(s.lien) ? `<a href="${E(s.lien)}" target="_blank" rel="noopener">lien</a>` : E(s.lien)}</li>`).join('')}</ol></div></details>`;
+  main().innerHTML = `${banner}${decisionCard(p)}${enfLine}
+    <div class="card"><div class="bt">Socle — toujours</div><ul class="chk" id="socle">${socle}</ul><ul class="chk" id="addedList"></ul></div>
+    <div class="card"><div class="bt">Ajouter si…</div>
+      <div class="field"><input id="qMod" type="text" autocomplete="off" placeholder="ce que vous voyez : masse, collection, fracture…"><button class="clear" data-clear="qMod" type="button" aria-label="Effacer">✕</button></div>
+      <ul class="mods" id="modList"></ul></div>
+    ${opts}${ret}${enf}${why}
+    <p class="foot">Voir la fiche du livre : <b>${p.id}</b>, page <b>${p.page}</b> (chapitre ${E(chap(p.chapitre))}).</p>`;
+  $('qMod').addEventListener('input', renderMods);
+  renderMods();
+  window.scrollTo(0, 0);
+}
+function renderMods() {
+  const q = $('qMod').value, c = STATE.cands;
+  let list = c;
+  if (norm(q).length >= 2) {
+    const g = qGroups(prepareQuery(q));
+    list = c.map(x => ({x, r: scoreDoc(g, x.tk), r2: scoreDoc(g, x.tkShort)})).filter(o => o.r.m === g.length)
+      .sort((a, b) => b.r2.sc - a.r2.sc || b.r.sc - a.r.sc).map(o => o.x);
+  }
+  if (!c.length) { $('modList').innerHTML = '<li class="none">Pas de module prévu pour ce protocole</li>'; return; }
+  if (!list.length) { $('modList').innerHTML = '<li class="none">Pas de module prévu pour ce protocole</li>'; return; }
+  $('modList').innerHTML = list.map(x => {
+    const added = STATE.added.includes(x.k);
+    const tag = x.m ? `<a class="tag tM" href="#/${x.m}">${x.m}</a> ` : '';
+    const g = /gado|injection/i.test(x.seq) ? ' · gado si pas de contre-indication' : '';
+    const why = (x.src === 'tableau' ? `tableau modules × protocoles · ${E(x.si)}` : 'si ' + rich(x.si)) + g;
+    return `<li><div class="tx"><div class="seq clip" data-clip>${tag}${rich(x.seq)}</div><div class="why clip" data-clip>${why}</div></div>
+      <button class="add" type="button" data-add="${x.k}" ${added ? 'disabled' : ''}>${added ? 'Ajouté' : 'Ajouter'}</button></li>`;
+  }).join('');
+}
+function renderAdded() {
+  $('addedList').innerHTML = STATE.added.map(k => {
+    const x = STATE.cands.find(c => c.k === k);
+    return `<li><input type="checkbox" aria-label="fait">${clipLi(x.seq, ' <span class="added">ajouté' + (x.m ? ' · ' + x.m : '') + '</span>')}<button class="rm" type="button" data-rm="${k}" aria-label="Retirer">✕</button></li>`;
+  }).join('');
+}
+
+function moduleView(m) {
+  const linked = Object.entries(m.protocoles);
+  main().innerHTML = `<div class="card dec"><h2><span class="tag tM">${m.id}</span>${E(m.nom)}</h2><div class="small">Module · décrit dans le chapitre ${E(chap(m.chapitre))} · page ${m.page}</div></div>
+    ${m.fiches.map(f => `<div class="card"><div class="bt">${E(chap(f.chapitre))}${f.nom !== m.nom ? ' — ' + E(f.nom) : ''}</div><ul style="margin:0;padding-left:18px">${f.lignes.map(l => `<li>${rich(l)}</li>`).join('')}</ul>
+      <div class="small" style="margin-top:6px">Utilisé dans : ${rich(f.utilise_dans)}</div>
+      ${f.sources_citees.length ? `<details class="fold" style="margin:8px 0 0"><summary>Sources</summary><div class="body"><ol class="src">${CH[f.chapitre].sources.filter(s => f.sources_citees.includes(s.n)).map(s => `<li value="${s.n}">${E(s.titre)} ${/^https?:/.test(s.lien) ? `<a href="${E(s.lien)}" target="_blank" rel="noopener">lien</a>` : E(s.lien)}</li>`).join('')}</ol></div></details>` : ''}</div>`).join('')}
+    <div class="card"><div class="bt">Tableau modules × protocoles</div>${linked.map(([pid, v]) => `<div class="row" data-href="#/${pid}"><span class="tag tP">${pid}</span><span class="tx">${E(P[pid].titre)}</span><span class="small">${v === 'S' ? 'socle' : 'module'}</span></div>`).join('')}</div>`;
+  window.scrollTo(0, 0);
+}
+
+function rowBanner(row) {
+  return `<div class="info"><div class="small">Index · ${E(chap(row.chapitre))} · ${E(row.groupe)}</div><b>${E(row.situation)}</b> → ${rich(row.protocole)}${row.remarque ? ' · ' + rich(row.remarque) : ''}</div>`;
+}
+function rowView(i) {
+  const row = D.index[i];
+  if (!row.sans_fiche && row.P.length === 1) { protoView(P[row.P[0]], {banner: rowBanner(row)}); return; }
+  main().innerHTML = `<div class="card dec"><div class="small">Index clinique · ${E(chap(row.chapitre))} · ${E(row.groupe)}</div>
+      <div class="big">${E(row.protocole)}</div><div>${E(row.situation)}</div>${row.remarque ? `<div class="small" style="margin-top:4px">${rich(row.remarque)}</div>` : ''}
+      <div>${row.P.map(pid => `<a class="btn ${row.P.length === 1 ? 'pri' : ''}" href="#/${pid}"><span class="tag tP">${pid}</span>${E(P[pid].titre)}</a>`).join('')}</div></div>
+    <p class="foot">Livre : index clinique du chapitre ${E(chap(row.chapitre))}, page <b>${row.page}</b>.</p>`;
+  window.scrollTo(0, 0);
+}
+
+function examView(id, label, ind) {
+  const x = EXAM[id]; if (!x) return homeView();
+  const set = new Set(x.protocoles);
+  const r = search(ind, DOCS, 60);
+  const inside = r.filter(o => targetsIn(o.d, set).length);
+  const best = r[0];
+  let alert = '';
+  if (best && !targetsIn(best.d, set).length) {
+    if (best.d.type === 'row') {
+      const row = D.index[best.d.i];
+      alert = `<div class="alert"><b>Index : pour cette indication, le livre propose</b> ${rich(row.protocole)}${row.remarque ? ' · ' + rich(row.remarque) : ''} <span class="small">(« ${E(row.situation)} », ${E(chap(row.chapitre))})</span> — <a href="#/r/${best.d.i}">voir</a></div>`;
+    } else {
+      const p = P[best.d.id];
+      alert = `<div class="alert"><b>Index : pour cette indication, le livre propose</b> <a class="tag tP" href="#/${p.id}">${p.id}</a>${E(p.titre)} <span class="small">(${E(chap(p.chapitre))})</span></div>`;
+    }
+  }
+  const head = `<div class="small" style="margin:0 2px 6px">${E(label)} · <b>${E(ind)}</b></div>`;
+  if (!inside.length) {
+    main().innerHTML = head + alert + `<div class="card"><b>Le livre n'a pas de protocole de cet examen pour cette indication.</b>
+      <div class="small" style="margin:4px 0 6px">Protocoles de ${E(x.nom)} :</div>${x.protocoles.map(pid => `<div class="row" data-href="#/${pid}"><span class="tag tP">${pid}</span><span class="tx">${E(P[pid].titre)}</span></div>`).join('')}</div>`;
+    return;
+  }
+  const rows = inside.filter(o => o.d.type === 'row').slice(0, 4).map(o => D.index[o.d.i]);
+  const top = inside[0];
+  const pid = targetsIn(top.d, set)[0];
+  const rowsHtml = rows.length ? `<div class="card"><div class="bt">Index du livre dans cet examen</div>${rows.map(row => {
+      const i = D.index.indexOf(row);
+      return `<div class="row" data-href="#/r/${i}"><div class="tx"><b>${E(row.situation)}</b><div class="small">→ ${rich(row.protocole)}${row.remarque ? ' · ' + rich(row.remarque) : ''}</div></div></div>`;
+    }).join('')}</div>` : '';
+  protoView(P[pid], {banner: head + alert + rowsHtml});
+}
+
+function menuView() {
+  modal(`<h2>Menu</h2><div class="menu">
+    <a href="#/avertissement">Avertissement</a>
+    <a href="#/versions">Versions — Quoi de neuf</a>
+    <a href="#/mots">Mes mots et abréviations</a>
+    <a href="#/vocabulaire">Vocabulaire intégré</a>
+    <a href="${INJECTION_APP}" target="_blank" rel="noopener">App Injection (ESUR)</a>
+    </div><button class="btn" type="button" data-close>Fermer</button>`);
+}
+const DISCLAIMER = `<p>Aide construite à partir d'un livre personnel de protocoles IRM (${'{n}'} protocoles, sources citées). Elle ne remplace ni la décision du radiologue senior ni les règles locales du service.</p>
+  <ul><li>Pas un dispositif médical ; aucune donnée patient saisie ni enregistrée ; aucun lien avec le PACS ou la console.</li>
+  <li>Gado : seulement en l'absence de contre-indication.</li>
+  <li>Hors du champ de l'app, à vérifier ailleurs : fonction rénale, grossesse, sécurité IRM (implants, dispositifs).</li></ul>`;
+function disclaimerText() { return DISCLAIMER.replace('{n}', D.comptes.protocoles); }
+function versionsView() {
+  main().innerHTML = `<div class="card"><h2 style="margin:0 0 6px;font-size:17px">v${APP.version} — livre du ${E(APP.livre)}</h2>
+    ${APP.versions.map(v => `<div class="bt" style="margin-top:10px">v${v.v} · ${v.date}</div><ul style="margin:0;padding-left:18px">${v.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>`).join('')}</div>`;
+}
+function vocabView() {
+  main().innerHTML = `<div class="card"><div class="bt">Examens demandés → protocoles</div>${V.examens.map(x => `<div class="row" style="cursor:default"><div class="tx"><b>${E(x.nom)}</b><div class="small">${E(x.libelles.join(' · '))}</div><div class="small">${x.protocoles.map(p => `<a class="tag tP" href="#/${p}">${p}</a>`).join(' ')}</div></div></div>`).join('')}</div>
+    <div class="card"><div class="bt">Abréviations</div><table class="uw">${Object.entries(V.abreviations).filter(([k, e]) => e).map(([k, e]) => `<tr><td><b>${E(k)}</b></td><td>${E(e)}</td></tr>`).join('')}
+    ${Object.entries(AMB).map(([k, l]) => `<tr><td><b>${E(k)}</b></td><td>au choix : ${E(l.join(' / '))}</td></tr>`).join('')}</table></div>
+    <div class="card"><div class="bt">Synonymes</div><table class="uw">${V.synonymes.map(s => `<tr><td>${E(s.mots)}</td><td>${E(s.livre)}${s.a_valider ? ' <span class="small">(à valider)</span>' : ''}</td></tr>`).join('')}</table></div>`;
+}
+function motsView() {
+  const list = userWords();
+  main().innerHTML = `<div class="card"><div class="bt">Mes mots (gardés sur ce téléphone)</div>
+    <p class="small" style="margin:0 0 6px">Un mot ou une abréviation de votre service, relié à une situation du livre ou à un examen.</p>
+    <label class="fl" for="uwMot">Mot ou abréviation</label><div class="field"><input id="uwMot" autocomplete="off" placeholder="ex. lombosciatique hyperalgique"></div>
+    <label class="fl" for="uwCible">Relié à (choisir dans la liste)</label><div class="field"><input id="uwCible" type="text" autocomplete="off" placeholder="situation du livre ou examen"></div>
+    <ul class="sugs" id="uwSugs"></ul>
+    <div id="uwPick" class="small" style="margin-top:6px"></div>
+    <button class="btn pri" type="button" id="uwAdd" disabled>Ajouter</button></div>
+    <div class="card"><table class="uw">${list.length ? list.map((u, i) => `<tr><td><b>${E(u.mot)}</b></td><td>${u.type === 'examen' ? 'examen : ' + E(EXAM[u.examen] ? EXAM[u.examen].nom : u.examen) : E(u.cible)}</td><td><button class="rm" type="button" data-uwrm="${i}" aria-label="Supprimer">✕</button></td></tr>`).join('') : '<tr><td class="small">Aucun mot ajouté.</td></tr>'}</table>
+    <button class="btn" type="button" id="uwExport" ${list.length ? '' : 'disabled'}>Exporter (fichier)</button>
+    <button class="btn" type="button" id="uwCopy" ${list.length ? '' : 'disabled'}>Copier</button>
+    <p class="small">Envoyez le fichier exporté pour l'ajouter à la prochaine version.</p></div>`;
+  let pick = null;
+  $('uwCible').addEventListener('input', () => {
+    const q = $('uwCible').value; if (norm(q).length < 2) { $('uwSugs').innerHTML = ''; return; }
+    const ex = search(q, EXDOCS, 4).map(x => ({type: 'examen', examen: x.d.id, label: EXAM[x.d.id].nom}));
+    const sit = search(q, DOCS.filter(d => d.type !== 'fiche'), 6).map(x => ({type: 'situation', cible: x.d.text, label: x.d.text}));
+    const all = ex.concat(sit); STATE.uw = all;
+    $('uwSugs').innerHTML = all.map((o, k) => `<li><button type="button" data-uwpick="${k}"><span class="t">${E(o.label)}</span><span class="s">${o.type}</span></button></li>`).join('');
+  });
+  $('uwSugs').addEventListener('click', e => {
+    const b = e.target.closest('[data-uwpick]'); if (!b) return;
+    pick = STATE.uw[+b.dataset.uwpick]; $('uwPick').textContent = 'Relié à : ' + pick.label; $('uwSugs').innerHTML = ''; $('uwAdd').disabled = !$('uwMot').value.trim();
+  });
+  $('uwMot').addEventListener('input', () => $('uwAdd').disabled = !(pick && $('uwMot').value.trim()));
+  $('uwAdd').addEventListener('click', () => {
+    const l = userWords(); l.push(Object.assign({mot: $('uwMot').value.trim(), ajoute: new Date().toISOString().slice(0, 10)}, pick.type === 'examen' ? {type: 'examen', examen: pick.examen} : {type: 'situation', cible: pick.cible}));
+    store.set('irm-mots', l); location.reload();
+  });
+  main().querySelectorAll('[data-uwrm]').forEach(b => b.addEventListener('click', () => { const l = userWords(); l.splice(+b.dataset.uwrm, 1); store.set('irm-mots', l); location.reload(); }));
+  const payload = () => JSON.stringify({app: 'protocoles-irm', version: APP.version, mots: userWords()}, null, 1);
+  $('uwExport').addEventListener('click', () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([payload()], {type: 'application/json'}));
+    a.download = 'mes-mots-irm.json'; document.body.appendChild(a); a.click(); a.remove();
+  });
+  $('uwCopy').addEventListener('click', () => { navigator.clipboard && navigator.clipboard.writeText(payload()).then(() => $('uwCopy').textContent = 'Copié'); });
+}
+
+/* ---------------- routeur ---------------- */
+function route() {
+  closeModal(); closeSugs();
+  const h = decodeURI(location.hash || '#/');
+  let m;
+  if ((m = h.match(/^#\/(P\d{1,3})$/)) && P[m[1]]) return protoView(P[m[1]]);
+  if ((m = h.match(/^#\/(M\d{1,3})$/)) && M[m[1]]) return moduleView(M[m[1]]);
+  if ((m = h.match(/^#\/r\/(\d+)$/)) && D.index[+m[1]]) return rowView(+m[1]);
+  if ((m = location.hash.match(/^#\/e\/([^/]+)\/([^/]*)\/(.+)$/))) return examView(m[1], decodeURIComponent(m[2]), decodeURIComponent(m[3]));
+  if (h === '#/versions') return versionsView();
+  if (h === '#/vocabulaire') return vocabView();
+  if (h === '#/mots') return motsView();
+  if (h === '#/avertissement') { main().innerHTML = `<div class="card"><h2 style="margin:0 0 6px;font-size:17px">Avertissement</h2>${disclaimerText()}</div>`; return; }
+  homeView();
+}
+
+/* ---------------- fenêtres, mise à jour ---------------- */
+function modal(html) { $('modalCard').innerHTML = html; $('modal').classList.remove('hide'); }
+function closeModal() { $('modal').classList.add('hide'); }
+function firstRun() {
+  const seen = store.get('irm-version', null);
+  const accepted = store.get('irm-accepte', null);
+  if (accepted !== APP.version) {
+    modal(`<h2>Avant d'utiliser l'app</h2>${disclaimerText()}<button class="btn pri" type="button" id="accept">J'ai compris</button>`);
+    $('accept').addEventListener('click', () => { store.set('irm-accepte', APP.version); closeModal(); whatsNew(seen); });
+  } else whatsNew(seen);
+  store.set('irm-version', APP.version);
+}
+function whatsNew(seen) {
+  if (!seen || seen === APP.version) return;
+  const v = APP.versions.find(x => x.v === APP.version);
+  modal(`<h2>Quoi de neuf — v${APP.version}</h2><div class="small">Avant : v${E(seen)} · livre du ${E(APP.livre)}</div><ul>${(v ? v.notes : []).map(n => `<li>${rich(n)}</li>`).join('')}</ul><button class="btn pri" type="button" data-close>OK</button>`);
+}
+let REG = null;
+function showUpdate(txt) { $('updTxt').textContent = txt || 'Mise à jour disponible'; $('upd').classList.remove('hide'); }
+async function checkUpdate() {
+  if (!navigator.onLine) return;
+  try {
+    const r = await fetch('irm-version.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j.version && j.version !== APP.version) showUpdate(`Mise à jour disponible : v${j.version} (livre du ${j.livre})`);
+  } catch (e) {}
+}
+function doUpdate() {
+  $('updBtn').textContent = '…';
+  if (!REG) return location.reload();
+  const apply = w => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('maj'); };
+  if (REG.waiting) return apply(REG.waiting);
+  REG.update().then(() => {
+    if (REG.waiting) return apply(REG.waiting);
+    const w = REG.installing; if (!w) return location.reload();
+    w.addEventListener('statechange', () => { if (w.state === 'installed') apply(w); });
+  }).catch(() => location.reload());
+}
+
+/* ---------------- événements ---------------- */
+document.addEventListener('click', e => {
+  const t = e.target;
+  const clip = t.closest('[data-clip]'); if (clip && !t.closest('a')) clip.classList.toggle('open');
+  const s = t.closest('[data-href]');
+  if (s) {
+    const h = s.dataset.href;
+    if (h.startsWith('#ex:')) { const [, id, lab] = h.split(':'); chooseExam(id, decodeURIComponent(lab)); return; }
+    t.closest('.sugs') && document.activeElement && document.activeElement.blur();
+    go(h); return;
+  }
+  const tab = t.closest('[data-tab]'); if (tab) return setTab(tab.dataset.tab);
+  const cl = t.closest('[data-clear]'); if (cl) { const i = $(cl.dataset.clear); i.value = ''; i.dispatchEvent(new Event('input')); i.focus(); return; }
+  const amb = t.closest('[data-amb]');
+  if (amb) { const i = $(amb.dataset.for); i.value = norm(i.value).split(' ').map(w => w === norm(amb.dataset.amb) ? amb.dataset.m : w).join(' '); i.dispatchEvent(new Event('input')); return; }
+  const add = t.closest('[data-add]'); if (add) { STATE.added.push(add.dataset.add); renderAdded(); renderMods(); return; }
+  const rm = t.closest('[data-rm]'); if (rm) { STATE.added = STATE.added.filter(k => k !== rm.dataset.rm); renderAdded(); renderMods(); return; }
+  if (t.closest('[data-close]') || t === $('modal')) closeModal();
+});
+$('qSit').addEventListener('input', onSit);
+$('qEx').addEventListener('input', onEx);
+$('qInd').addEventListener('input', onInd);
+$('qNum').addEventListener('input', onNum);
+$('qNum').addEventListener('keydown', e => { if (e.key === 'Enter') { const q = $('qNum').value.trim().toUpperCase().replace(/\s+/g, ''); if (P[q] || M[q]) go('#/' + q); } });
+$('qInd').addEventListener('keydown', e => { if (e.key === 'Enter' && $('qInd').value.trim()) go(`#/e/${EX.id}/${encodeURIComponent(EX.label)}/${encodeURIComponent($('qInd').value.trim())}`); });
+$('qSit').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('sSit').querySelector('[data-href]'); if (b) go(b.dataset.href); } });
+$('exClear').addEventListener('click', clearExam);
+$('menuBtn').addEventListener('click', menuView);
+$('verBtn').addEventListener('click', () => go('#/versions'));
+$('updBtn').addEventListener('click', doUpdate);
+window.addEventListener('hashchange', route);
+window.addEventListener('online', checkUpdate);
+
+(async () => {
+  $('verBtn').textContent = 'v' + APP.version;
+  try { await load(); } catch (e) { main().innerHTML = '<div class="alert">Données non chargées. Ouvrez l\'app une fois avec Internet.</div>'; return; }
+  route(); firstRun(); checkUpdate();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('irm-sw.js', {updateViaCache: 'none'}).then(r => {
+      REG = r;
+      if (r.waiting && navigator.serviceWorker.controller) showUpdate();
+      r.addEventListener('updatefound', () => { const w = r.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(); }); });
+    }).catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
