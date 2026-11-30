@@ -95,6 +95,9 @@ details.opt{background:var(--opt);border-color:var(--optline)}
 .row{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
 .row:first-child{border-top:0}
 .row .tx{flex:1}
+.var{background:var(--accbg)}
+.var .bt{color:var(--acc)}
+.vtag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;background:var(--acc);color:var(--card)}
 .row .go{font-size:20px;line-height:1;color:var(--mute);padding:0 2px}
 .big{font-size:18px;font-weight:700;margin:4px 0}
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer;font-weight:600;text-decoration:none;color:var(--ink);margin:4px 6px 0 0}
@@ -157,10 +160,14 @@ table.uw td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
 <script>
 'use strict';
 const APP = {
-  version: '1.2',
+  version: '1.3',
   livre: '29 novembre 2026',
   // « Quoi de neuf » : 3–5 lignes par version (fiches modifiées)
   versions: [
+    {v: '1.3', date: '30/11/2026', notes: ['Livre révisé : 42 variantes dans 31 fiches (bloc bleu « Variantes — selon la situation » du livre).',
+      'Chaque variante s\'ouvre comme une fiche : ses séquences, sa propre ligne d\'injection (ex. P22 · Basedow : sans injection). Chercher « Basedow », « nouveau-né », « Fallot opéré »… mène à la variante.',
+      'Sur la fiche, les variantes sont listées sous la ligne de décision ; le cadre jaune ne garde que les divergences de sources.',
+      'Autres changements du livre : P60 et P90 « Sans injection » ; P127 avec injection ; syringomyélie avec gado (P34) ; nouvelles sources Rachis [14] et Vaisseaux [14].']},
     {v: '1.2', date: '29/11/2026', notes: ['Ligne Enfant : chaque fiche pédiatrique citée (ex. P34 → P111, P109, M58) a sa propre ligne à toucher, avec son titre ; les petites étiquettes étaient trop petites pour le pouce.']},
     {v: '1.1', date: '29/11/2026', notes: ['Livre corrigé : 4 sources ajoutées (Abdomen [21] et [22], Pelvis [24], Cœur [9]).',
       '74 fiches modifiées : Encéphale P1, P3–P5, P8–P15 · Selle, base du crâne P17–P19, P21 · Face et cou P27–P31 · Rachis P32, P34, P36–P38 · MSK P44, P48–P50, P54–P55, P57.',
@@ -288,8 +295,13 @@ async function load() {
     P: r.P}));
   D.protocoles.forEach(p => {
     p.pour.split(' · ').forEach(s => DOCS.push({type: 'pour', id: p.id, text: s, tk: docTokens(s + (p.chapitre === 'Pédiatrie' ? ' enfant pédiatrie' : '')), len: s.length, rank: 1 + ped(p.chapitre), P: [p.id]}));
+    // variantes (bloc bleu du livre) : cherchées par leur titre et par les situations imprimées qui les désignent
+    (p.variantes || []).forEach((v, k) => DOCS.push({type: 'var', id: p.id, v: k, text: v.label, tk: docTokens(v.label + ' ' + v.situations.join(' ') + (p.chapitre === 'Pédiatrie' ? ' enfant pédiatrie' : '')),
+      len: v.label.length, rank: 1 + ped(p.chapitre), P: [p.id]}));
     DOCS.push({type: 'fiche', id: p.id, text: p.titre, tk: docTokens(p.titre + ' ' + p.pour + ' ' + p.chapitre), len: p.titre.length + 200, rank: 2 + ped(p.chapitre), P: [p.id]});
   });
+  // une situation « Pour » ou une ligne d'index citée par une variante ouvre cette variante
+  DOCS.forEach(d => { if (d.type === 'pour' || d.type === 'row') { const w = varFor(d.P && d.P.length === 1 ? d.P[0] : null, d.text); if (w !== null) d.v = w; } });
   V.examens.forEach(x => x.libelles.concat([x.nom]).forEach(l => EXDOCS.push({id: x.id, text: l, tk: docTokens(l), len: l.length})));
   userWords().filter(u => u.type === 'examen' && EXAM[u.examen]).forEach(u => EXDOCS.push({id: u.examen, text: u.mot, tk: docTokens(u.mot), len: u.mot.length, user: true}));
 }
@@ -302,6 +314,12 @@ function rich(s) {
   h = h.replace(/(\(?pratique courante,? sans consensus[^.;)]*\)?)/gi, '<span class="nc">$1</span>');
   return h;
 }
+function varFor(pid, text) {
+  const p = P[pid]; if (!p || !p.variantes) return null;
+  const k = p.variantes.findIndex(v => v.situations.some(s => s.toLowerCase() === String(text).toLowerCase()));
+  return k < 0 ? null : k;
+}
+const vHref = (pid, v) => v === null || v === undefined ? '#/' + pid : `#/${pid}/v/${v}`;
 function chap(name) { return CH[name] ? CH[name].court : name; }
 
 /* ---------------- onglets et saisie ---------------- */
@@ -319,11 +337,13 @@ function sugItem(r, inExam) {
     const row = D.index[d.i];
     s = `${E(row.protocole)}${row.remarque ? ' · ' + E(row.remarque) : ''} — ${E(chap(row.chapitre))}`;
     href = '#/r/' + d.i;
+    if (d.v !== undefined) s = `${E(row.protocole)} · variante « ${E(P[row.P[0]].variantes[d.v].label)} » — ${E(chap(row.chapitre))}`;
   } else {
     const p = P[d.id];
     if (d.type === 'fiche') t = `${p.id} · ${E(p.titre)}`;
-    s = `${p.id} · ${E(d.type === 'fiche' ? 'fiche' : p.titre)} — ${E(chap(p.chapitre))}`;
-    href = '#/' + p.id;
+    if (d.type === 'var') t = `${p.id} · ${E(d.text)}`;
+    s = `${p.id} · ${E(d.type === 'fiche' ? 'fiche' : d.type === 'var' ? 'variante de « ' + p.titre + ' »' : p.titre)} — ${E(chap(p.chapitre))}`;
+    href = vHref(p.id, d.v);
   }
   const out = inExam === false ? ' <span class="out">· hors de cet examen</span>' : '';
   return {t, s: s + out, href};
@@ -401,6 +421,22 @@ function homeView() {
     <p class="small">${D.comptes.protocoles} protocoles · ${D.comptes.modules} modules · ${D.comptes.lignes_index} situations — livre du ${E(D.app.livre)}. Fonctionne hors ligne.</p>`;
 }
 
+function variantCard(p, k) {
+  const v = p.variantes[k], d = v.decision;
+  const inj = d.injection === 'avec' ? 'IRM <b>avec injection</b>' : d.injection === 'sans' ? 'IRM <b>sans injection</b>' : 'IRM : <b>injection selon la situation</b>';
+  const gt = d.gado_texte ? ` · gado : ${rich(d.gado_texte)}` : '';
+  const gado = d.injection !== 'sans'
+    ? `<div class="small" style="margin-top:4px">Gado seulement en l'absence de contre-indication — <a href="${INJECTION_APP}" target="_blank" rel="noopener">app Injection</a></div>` : '';
+  return `<div class="card dec"><h2><span class="tag tP">${p.id}</span><span class="vtag">Variante</span>${E(v.label)}</h2>
+    <div class="small">de la fiche « ${E(p.titre)} »</div>
+    <div class="l clip" data-clip>${inj}${gt} · ${rich(d.champ_court)}</div>${gado}</div>`;
+}
+function variantList(p, cur) {
+  if (!p.variantes || !p.variantes.length) return '';
+  const rows = p.variantes.map((v, k) => k === cur ? '' : `<div class="row" data-href="${vHref(p.id, k)}"><span class="vtag">${v.decision.injection === 'avec' ? 'gado' : v.decision.injection === 'sans' ? 'sans gado' : 'selon'}</span><span class="tx clip" data-clip>${E(v.label)}</span><span class="go">›</span></div>`).join('');
+  const back = cur !== null ? `<div class="row" data-href="#/${p.id}"><span class="tag tP">${p.id}</span><span class="tx clip" data-clip>Fiche complète : socle de « ${E(p.titre)} »</span><span class="go">›</span></div>` : '';
+  return `<div class="card var"><div class="bt">${cur === null ? 'Variantes du livre — selon la situation' : 'Autres variantes de la fiche'}</div>${back}${rows}</div>`;
+}
 function decisionCard(p) {
   const d = p.decision;
   const inj = d.injection === 'avec' ? '<b>avec injection</b>' : '<b>sans injection</b>';
@@ -440,7 +476,12 @@ function moduleCandidates(p) {
 function protoView(p, ctx) {
   STATE.added = []; STATE.p = p; STATE.cands = moduleCandidates(p);
   const banner = ctx && ctx.banner ? ctx.banner : '';
-  const socle = p.socle.map((s, i) => `<li><input type="checkbox" aria-label="fait">${clipLi(s.texte, s.cle ? ' <span class="key">clé</span>' : '')}</li>`).join('');
+  const vk = ctx && ctx.v !== undefined && ctx.v !== null && p.variantes && p.variantes[ctx.v] ? ctx.v : null;
+  const vv = vk === null ? null : p.variantes[vk];
+  const ficheSocle = p.socle.map((s, i) => `<li><input type="checkbox" aria-label="fait">${clipLi(s.texte, s.cle ? ' <span class="key">clé</span>' : '')}</li>`).join('');
+  const socle = vv ? vv.socle.map(t => `<li><input type="checkbox" aria-label="fait">${clipLi(t)}</li>`).join('') : ficheSocle;
+  const vnote = vv && (vv.note || vv.source) ? `<div class="small" style="margin-top:6px">${rich([vv.note, vv.source].filter(Boolean).join(' '))}</div>` : '';
+  const ficheFold = vv ? `<details class="fold"><summary>Socle de la fiche ${p.id}</summary><div class="body"><ul class="chk">${ficheSocle}</ul></div></details>` : '';
   const opts = p.options.length ? `<details class="fold opt"><summary>Deux options</summary><div class="body"><ul>${p.options.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : '';
   const ret = p.a_retenir.length ? `<details class="fold"><summary>À retenir</summary><div class="body"><ul>${p.a_retenir.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : '';
   const enfP = p.enfant_label === 'Enfant' && /\bP\d{1,3}\b/.test(p.enfant);
@@ -452,12 +493,12 @@ function protoView(p, ctx) {
   const srcs = CH[p.chapitre].sources.filter(s => p.sources_citees.includes(s.n));
   const why = `<details class="fold"><summary>Pourquoi / Sources</summary><div class="body"><ul>${p.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>
     <div class="bt" style="margin-top:10px">Sources (numérotation du chapitre ${E(chap(p.chapitre))})</div><ol class="src">${srcs.map(s => `<li value="${s.n}">${E(s.titre)} ${/^https?:/.test(s.lien) ? `<a href="${E(s.lien)}" target="_blank" rel="noopener">lien</a>` : E(s.lien)}</li>`).join('')}</ol></div></details>`;
-  main().innerHTML = `${banner}${decisionCard(p)}${enfLine}
-    <div class="card"><div class="bt">Socle — toujours</div><ul class="chk" id="socle">${socle}</ul><ul class="chk" id="addedList"></ul></div>
+  main().innerHTML = `${banner}${vv ? variantCard(p, vk) : decisionCard(p)}${vv ? '' : variantList(p, null)}${enfLine}
+    <div class="card"><div class="bt">${vv ? 'Variante « ' + E(vv.label) + ' » — séquences' : 'Socle — toujours'}</div><ul class="chk" id="socle">${socle}</ul>${vnote}<ul class="chk" id="addedList"></ul></div>
     <div class="card"><div class="bt">Ajouter si…</div>
       <div class="field"><input id="qMod" type="text" autocomplete="off" placeholder="ce que vous voyez : masse, collection, fracture…"><button class="clear" data-clear="qMod" type="button" aria-label="Effacer">✕</button></div>
       <ul class="mods" id="modList"></ul></div>
-    ${opts}${ret}${enf}${why}
+    ${vv ? variantList(p, vk) : ''}${ficheFold}${opts}${ret}${enf}${why}
     <p class="foot">Voir la fiche du livre : <b>${p.id}</b>, page <b>${p.page}</b> (chapitre ${E(chap(p.chapitre))}).</p>`;
   $('qMod').addEventListener('input', renderMods);
   renderMods();
@@ -504,7 +545,7 @@ function rowBanner(row) {
 }
 function rowView(i) {
   const row = D.index[i];
-  if (!row.sans_fiche && row.P.length === 1) { protoView(P[row.P[0]], {banner: rowBanner(row)}); return; }
+  if (!row.sans_fiche && row.P.length === 1) { protoView(P[row.P[0]], {banner: rowBanner(row), v: varFor(row.P[0], row.situation)}); return; }
   main().innerHTML = `<div class="card dec"><div class="small">Index clinique · ${E(chap(row.chapitre))} · ${E(row.groupe)}</div>
       <div class="big">${E(row.protocole)}</div><div>${E(row.situation)}</div>${row.remarque ? `<div class="small" style="margin-top:4px">${rich(row.remarque)}</div>` : ''}
       <div>${row.P.map(pid => `<a class="btn ${row.P.length === 1 ? 'pri' : ''}" href="#/${pid}"><span class="tag tP">${pid}</span>${E(P[pid].titre)}</a>`).join('')}</div></div>
@@ -541,7 +582,7 @@ function examView(id, label, ind) {
       const i = D.index.indexOf(row);
       return `<div class="row" data-href="#/r/${i}"><div class="tx"><b>${E(row.situation)}</b><div class="small">→ ${rich(row.protocole)}${row.remarque ? ' · ' + rich(row.remarque) : ''}</div></div></div>`;
     }).join('')}</div>` : '';
-  protoView(P[pid], {banner: head + alert + rowsHtml});
+  protoView(P[pid], {banner: head + alert + rowsHtml, v: (top.d.P || [])[0] === pid ? top.d.v : undefined});
 }
 
 function menuView() {
@@ -613,6 +654,7 @@ function route() {
   const h = decodeURI(location.hash || '#/');
   let m;
   if ((m = h.match(/^#\/(P\d{1,3})$/)) && P[m[1]]) return protoView(P[m[1]]);
+  if ((m = h.match(/^#\/(P\d{1,3})\/v\/(\d+)$/)) && P[m[1]]) return protoView(P[m[1]], {v: +m[2]});
   if ((m = h.match(/^#\/(M\d{1,3})$/)) && M[m[1]]) return moduleView(M[m[1]]);
   if ((m = h.match(/^#\/r\/(\d+)$/)) && D.index[+m[1]]) return rowView(+m[1]);
   if ((m = location.hash.match(/^#\/e\/([^/]+)\/([^/]*)\/(.+)$/))) return examView(m[1], decodeURIComponent(m[2]), decodeURIComponent(m[3]));
