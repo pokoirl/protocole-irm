@@ -159,10 +159,12 @@ table.uw td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
 <div id="modal" class="modal hide"><div class="card" id="modalCard"></div></div>
 <script>
 'use strict';
+// Version et « Quoi de neuf » : lus dans protocoles-irm.json (app.version, app.livre, app.nouveautes).
+// Une mise à jour des données seules suffit : pas besoin de modifier ce fichier ni irm-sw.js.
+// La liste ci-dessous garde l'historique des premières versions.
 const APP = {
-  version: '1.3',
-  livre: '29 novembre 2026',
-  // « Quoi de neuf » : 3–5 lignes par version (fiches modifiées)
+  version: '',
+  livre: '',
   versions: [
     {v: '1.3', date: '30/11/2026', notes: ['Livre révisé : 42 variantes dans 31 fiches (bloc bleu « Variantes — selon la situation » du livre).',
       'Chaque variante s\'ouvre comme une fiche : ses séquences, sa propre ligne d\'injection (ex. P22 · Basedow : sans injection). Chercher « Basedow », « nouveau-né », « Fallot opéré »… mène à la variante.',
@@ -282,6 +284,10 @@ function ambiguous(q) {
 async function load() {
   const [d, v] = await Promise.all([fetch('protocoles-irm.json').then(r => r.json()), fetch('irm-vocabulaire.json').then(r => r.json())]);
   D = d; V = v;
+  APP.version = String((D.app && D.app.version) || '');
+  APP.livre = (D.app && D.app.livre) || '';
+  const nouv = (D.app && D.app.nouveautes) || [];
+  APP.versions = nouv.concat(APP.versions.filter(x => !nouv.some(n => n.v === x.v)));
   D.protocoles.forEach(p => P[p.id] = p);
   D.modules.forEach(m => M[m.id] = m);
   D.chapitres.forEach(c => CH[c.nom] = c);
@@ -693,16 +699,38 @@ async function checkUpdate() {
     if (j.version && j.version !== APP.version) showUpdate(`Mise à jour disponible : v${j.version} (livre du ${j.livre})`);
   } catch (e) {}
 }
-function doUpdate() {
+// Mise à jour : nouveau service worker s'il y en a un ; sinon, nouveau téléchargement des fichiers
+// (données, vocabulaire, page) dans le cache du téléphone, puis rechargement.
+function refreshFiles() {
+  return new Promise((ok, ko) => {
+    const sw = navigator.serviceWorker.controller;
+    if (!sw) return ok();
+    const ch = new MessageChannel();
+    ch.port1.onmessage = e => e.data === 'ok' ? ok() : ko(new Error(e.data));
+    sw.postMessage('rafraichir', [ch.port2]);
+    setTimeout(() => ko(new Error('délai')), 60000);
+  });
+}
+function updFail(msg) { $('updBtn').textContent = 'Réessayer'; $('updTxt').textContent = msg; }
+async function doUpdate() {
   $('updBtn').textContent = '…';
+  if (!navigator.onLine) return updFail('Pas de connexion Internet. Réessayez une fois connecté.');
   if (!REG) return location.reload();
   const apply = w => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('maj'); };
-  if (REG.waiting) return apply(REG.waiting);
-  REG.update().then(() => {
+  try {
     if (REG.waiting) return apply(REG.waiting);
-    const w = REG.installing; if (!w) return location.reload();
-    w.addEventListener('statechange', () => { if (w.state === 'installed') apply(w); });
-  }).catch(() => location.reload());
+    await REG.update();
+    if (REG.waiting) return apply(REG.waiting);
+    const w = REG.installing;
+    if (w) return w.addEventListener('statechange', () => { if (w.state === 'installed') apply(w); else if (w.state === 'redundant') updFail('Téléchargement interrompu. Réessayez.'); });
+    // pas de nouveau service worker : données seules
+    await refreshFiles();
+    const r = await fetch('protocoles-irm.json?maj=' + Date.now(), {cache: 'no-store'});
+    const d = await r.json();
+    const j = await (await fetch('irm-version.json?t=' + Date.now(), {cache: 'no-store'})).json();
+    if (d.app && j.version && d.app.version !== j.version) return updFail('Le site n\'a pas encore publié toute la nouvelle version. Réessayez dans quelques minutes.');
+    location.reload();
+  } catch (e) { updFail('Mise à jour impossible pour le moment. Réessayez.'); }
 }
 
 /* ---------------- événements ---------------- */
@@ -739,8 +767,8 @@ window.addEventListener('hashchange', route);
 window.addEventListener('online', checkUpdate);
 
 (async () => {
-  $('verBtn').textContent = 'v' + APP.version;
   try { await load(); } catch (e) { main().innerHTML = '<div class="alert">Données non chargées. Ouvrez l\'app une fois avec Internet.</div>'; return; }
+  $('verBtn').textContent = 'v' + APP.version;
   route(); firstRun(); checkUpdate();
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('irm-sw.js', {updateViaCache: 'none'}).then(r => {
