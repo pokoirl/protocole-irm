@@ -143,7 +143,7 @@ table.uw td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
       <ul class="sugs" id="sEx"></ul>
       <div id="indBox" class="hide">
         <div class="step">2. Indication</div>
-        <div class="field"><input id="qInd" type="text" autocomplete="off" placeholder="ex. NCB, douleur, masse" enterkeyhint="search"><button class="clear" data-clear="qInd" type="button" aria-label="Effacer">✕</button></div>
+        <div class="field"><input id="qInd" type="text" autocomplete="off" placeholder="Filtrer : tapez un mot (facultatif)" enterkeyhint="search"><button class="clear" data-clear="qInd" type="button" aria-label="Effacer">✕</button></div>
         <div class="amb" id="ambInd"></div>
         <ul class="sugs" id="sInd"></ul>
       </div>
@@ -330,11 +330,12 @@ function chap(name) { return CH[name] ? CH[name].court : name; }
 
 /* ---------------- onglets et saisie ---------------- */
 let TAB = 'sit';
-function setTab(t) {
+function setTab(t, nofocus) {
   TAB = t;
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   $('pSit').classList.toggle('hide', t !== 'sit'); $('pEx').classList.toggle('hide', t !== 'ex'); $('pNum').classList.toggle('hide', t !== 'num');
-  const f = {sit: 'qSit', ex: EX.id ? 'qInd' : 'qEx', num: 'qNum'}[t]; setTimeout(() => $(f).focus(), 30);
+  if (nofocus || (t === 'ex' && EX.id)) return;
+  const f = {sit: 'qSit', ex: 'qEx', num: 'qNum'}[t]; setTimeout(() => $(f).focus(), 30);
 }
 function sugItem(r, inExam) {
   const d = r.d;
@@ -381,28 +382,38 @@ function onEx() {
   for (const x of r) { if (seen.has(x.d.id)) continue; seen.add(x.d.id); items.push({t: E(x.d.text), s: x.d.text === EXAM[x.d.id].nom ? `${EXAM[x.d.id].protocoles.length} protocoles` : E(EXAM[x.d.id].nom), href: '#ex:' + x.d.id + ':' + encodeURIComponent(x.d.text)}); if (items.length >= 8) break; }
   renderSugs($('sEx'), items, items.length ? '' : 'Aucun examen trouvé');
 }
-function chooseExam(id, label) {
+function setExam(id, label) {
   EX.id = id; EX.label = label;
   $('exName').textContent = label; $('exChosen').classList.remove('hide'); $('exField').classList.add('hide');
-  $('sEx').innerHTML = ''; $('indBox').classList.remove('hide'); $('qInd').value = ''; $('sInd').innerHTML = '';
-  setTimeout(() => $('qInd').focus(), 30);
+  $('sEx').innerHTML = ''; $('indBox').classList.remove('hide'); $('qInd').value = ''; $('sInd').innerHTML = ''; $('ambInd').innerHTML = '';
+}
+function chooseExam(id, label) {
+  setExam(id, label);
+  document.activeElement && document.activeElement.blur();
+  go(`#/x/${id}/${encodeURIComponent(label)}`);
 }
 function clearExam() {
-  EX.id = null; $('exChosen').classList.add('hide'); $('exField').classList.remove('hide'); $('indBox').classList.add('hide'); $('qEx').value = ''; $('qEx').focus();
+  EX.id = null; $('exChosen').classList.add('hide'); $('exField').classList.remove('hide'); $('indBox').classList.add('hide'); $('qEx').value = '';
+  history.replaceState(null, '', '#/'); route(); $('qEx').focus();
 }
 function targetsIn(d, set) { return (d.P || []).filter(x => set.has(x)); }
+// recherche limitée à l'examen : on filtre AVANT de limiter le nombre de résultats
+function examDocs(set) { return DOCS.filter(d => targetsIn(d, set).length); }
+function better(a, b) { return !b || a.m > b.m || (a.m === b.m && a.sc > b.sc); }
 function onInd() {
   const q = $('qInd').value;
   ambChips($('ambInd'), 'qInd', q);
   if (norm(q).length < 2) { $('sInd').innerHTML = ''; return; }
   const set = new Set(EXAM[EX.id].protocoles);
-  const r = search(q, DOCS, 40);
-  const inside = r.filter(x => targetsIn(x.d, set).length), outside = r.filter(x => !targetsIn(x.d, set).length);
-  const items = inside.slice(0, 7).map(x => sugItem(x, true)).concat(outside.slice(0, 3).map(x => sugItem(x, false)));
-  // le choix ouvre le résultat « examen + indication » (texte choisi = indication)
-  items.forEach((it, k) => { const x = k < Math.min(7, inside.length) ? inside[k] : outside[k - Math.min(7, inside.length)]; it.href = `#/e/${EX.id}/${encodeURIComponent(EX.label)}/${encodeURIComponent(x.d.text)}`; });
+  const glob = search(q, DOCS, 12);
+  // une correspondance partielle dans l'examen ne compte pas si le livre a une correspondance complète ailleurs
+  const inside = search(q, examDocs(set), 7).filter(x => !glob[0] || x.m >= glob[0].m);
+  // hors examen : seulement si le livre répond mieux ailleurs que dans cet examen
+  const outside = glob.filter(x => !targetsIn(x.d, set).length && better(x, inside[0])).slice(0, 3);
+  // le choix ouvre exactement la ligne touchée (ligne d'index, fiche ou variante)
+  const items = inside.map(x => sugItem(x, true)).concat(outside.map(x => sugItem(x, false)));
   items.push({t: `Chercher « ${E(q)} » dans ${E(EX.label)}`, s: '', href: `#/e/${EX.id}/${encodeURIComponent(EX.label)}/${encodeURIComponent(q)}`});
-  renderSugs($('sInd'), items, '');
+  renderSugs($('sInd'), items, inside.length ? (inside[0].partial ? 'Correspondance partielle' : '') : 'Aucune indication de cet examen ne contient ces mots');
 }
 function onNum() {
   const q = $('qNum').value.trim().toUpperCase().replace(/\s+/g, '');
@@ -422,7 +433,7 @@ function homeView() {
   main().innerHTML = `<div class="card home">
     <h2>Trois façons d'entrer</h2>
     <p><b>Situation</b> : tapez la situation clinique (2–3 lettres suffisent).</p>
-    <p><b>Examen demandé</b> : l'examen écrit sur la demande, puis l'indication ; l'app reste dans cet examen et signale si le livre aurait choisi autrement.</p>
+    <p><b>Examen demandé</b> : l'examen écrit sur la demande ; ses indications du livre s'affichent, à toucher ou à filtrer par un mot. L'app reste dans cet examen et signale si le livre aurait choisi autrement.</p>
     <p><b>N° de fiche</b> : P47, M12…</p></div>
     <p class="small">${D.comptes.protocoles} protocoles · ${D.comptes.modules} modules · ${D.comptes.lignes_index} situations — livre du ${E(D.app.livre)}. Fonctionne hors ligne.</p>`;
 }
@@ -559,14 +570,32 @@ function rowView(i) {
   window.scrollTo(0, 0);
 }
 
+function examListView(id, label) {
+  // toutes les indications du livre pour cet examen, par fiche : lignes d'index puis situations « Pour »
+  const x = EXAM[id], n = x.protocoles.length;
+  const blocks = x.protocoles.map(pid => {
+    const p = P[pid], seen = new Set();
+    const rows = D.index.map((r, i) => ({r, i})).filter(o => o.r.P.includes(pid)).map(o => {
+      seen.add(norm(o.r.situation));
+      return `<div class="row" data-href="#/r/${o.i}"><div class="tx"><b>${E(o.r.situation)}</b><div class="small">→ ${E(o.r.protocole)}${o.r.remarque ? ' · ' + E(o.r.remarque) : ''}</div></div><span class="go">›</span></div>`;
+    });
+    const pour = p.pour.split(' · ').filter(t => !seen.has(norm(t))).map(t =>
+      `<div class="row" data-href="${vHref(pid, varFor(pid, t))}"><div class="tx">${E(t)}</div><span class="go">›</span></div>`);
+    const open = `<div class="row" data-href="#/${pid}"><div class="tx"><b>Ouvrir la fiche ${pid}</b></div><span class="go">›</span></div>`;
+    return `<details class="fold" ${n <= 3 ? 'open' : ''}><summary><span><span class="tag tP">${pid}</span>${E(p.titre)}</span></summary><div class="body">${n === 1 ? '' : open}${rows.join('')}${pour.join('')}</div></details>`;
+  });
+  main().innerHTML = `<div class="small" style="margin:0 2px 6px">${E(label)} · ${n === 1 ? '1 fiche du livre' : n + ' fiches du livre'} — touchez une indication, ou tapez un mot ci-dessus pour filtrer.</div>
+    ${n === 1 ? `<a class="btn pri" href="#/${x.protocoles[0]}" style="margin:0 0 10px"><span class="tag tP">${x.protocoles[0]}</span>Ouvrir la fiche</a>` : ''}${blocks.join('')}`;
+  window.scrollTo(0, 0);
+}
+
 function examView(id, label, ind) {
   const x = EXAM[id]; if (!x) return homeView();
   const set = new Set(x.protocoles);
-  const r = search(ind, DOCS, 60);
-  const inside = r.filter(o => targetsIn(o.d, set).length);
-  const best = r[0];
+  const best = search(ind, DOCS, 1)[0];
+  const inside = search(ind, examDocs(set), 60).filter(o => !best || o.m >= best.m);
   let alert = '';
-  if (best && !targetsIn(best.d, set).length) {
+  if (best && !targetsIn(best.d, set).length && better(best, inside[0])) {
     if (best.d.type === 'row') {
       const row = D.index[best.d.i];
       alert = `<div class="alert"><b>Index : pour cette indication, le livre propose</b> ${rich(row.protocole)}${row.remarque ? ' · ' + rich(row.remarque) : ''} <span class="small">(« ${E(row.situation)} », ${E(chap(row.chapitre))})</span> — <a href="#/r/${best.d.i}">voir</a></div>`;
@@ -664,6 +693,12 @@ function route() {
   if ((m = h.match(/^#\/(M\d{1,3})$/)) && M[m[1]]) return moduleView(M[m[1]]);
   if ((m = h.match(/^#\/r\/(\d+)$/)) && D.index[+m[1]]) return rowView(+m[1]);
   if ((m = location.hash.match(/^#\/e\/([^/]+)\/([^/]*)\/(.+)$/))) return examView(m[1], decodeURIComponent(m[2]), decodeURIComponent(m[3]));
+  if ((m = location.hash.match(/^#\/x\/([^/]+)\/([^/]*)$/)) && EXAM[m[1]]) {
+    const lab = decodeURIComponent(m[2]) || EXAM[m[1]].nom;
+    if (EX.id !== m[1] || EX.label !== lab) setExam(m[1], lab);
+    if (TAB !== 'ex') setTab('ex', true);
+    return examListView(m[1], lab);
+  }
   if (h === '#/versions') return versionsView();
   if (h === '#/vocabulaire') return vocabView();
   if (h === '#/mots') return motsView();
