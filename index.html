@@ -71,6 +71,13 @@ ul.chk input{width:22px;height:22px;flex:none;margin-top:1px}
 .clip.open{display:block;-webkit-line-clamp:unset}
 .key{font-size:11px;font-weight:700;color:var(--key);border:1px solid var(--key);border-radius:5px;padding:0 4px;margin-left:4px;white-space:nowrap}
 .added{font-size:11px;font-weight:700;color:var(--ok);border:1px solid var(--ok);border-radius:5px;padding:0 4px;margin-left:4px}
+.rmv{font-size:11px;font-weight:700;color:var(--key);border:1px solid var(--key);border-radius:5px;padding:0 4px;margin-left:4px}
+.repl{font-size:11px;font-weight:700;color:var(--acc);border:1px solid var(--acc);border-radius:5px;padding:0 4px;margin-left:4px}
+.gone{color:var(--mute);text-decoration:line-through}
+.sub2{display:block;font-size:13px;color:var(--mute);line-height:1.3;margin-top:2px}
+ul.chk li .col{flex:1}
+ul.chk .nochk{width:22px;flex:none;text-align:center;color:var(--mute)}
+.btag2{font-weight:600}
 .rm{border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer;padding:0 4px;flex:none}
 .mods{list-style:none;margin:8px 0 0;padding:0}
 .mods li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
@@ -186,7 +193,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-let D, V, P = {}, M = {}, CH = {}, EXAM = {}, DOCS = [], EXDOCS = [];
+let D, V, P = {}, M = {}, CH = {}, EXAM = {}, BASE = {}, DOCS = [], EXDOCS = [];
 
 /* ---------------- texte : normalisation, recherche tolérante ---------------- */
 const STOP = new Set('de du des la le les l d un une et ou a au aux en pour par sur chez dans d l qu que qui est'.split(' '));
@@ -294,6 +301,8 @@ async function load() {
   for (const [k, e] of Object.entries(V.abreviations)) if (e) { ABBR[k] = e; ABBR_N.push([k, norm(e)]); }
   AMB = V.ambigues || {};
   V.examens.forEach(x => EXAM[x.id] = x);
+  // bases par examen (livre) : seulement pour les examens connus du vocabulaire
+  (D.examens || []).forEach(x => { if (EXAM[x.id]) BASE[x.id] = x; });
   // documents de recherche : 391 lignes d'index, situations « Pour » des fiches, titres
   // à score égal : adulte avant pédiatrie (le chip Enfant, phase 3, inversera)
   const ped = c => c === 'Pédiatrie' ? 0.5 : 0;
@@ -327,6 +336,68 @@ function varFor(pid, text) {
 }
 const vHref = (pid, v) => v === null || v === undefined ? '#/' + pid : `#/${pid}/v/${v}`;
 function chap(name) { return CH[name] ? CH[name].court : name; }
+
+/* ---------------- bases par examen ---------------- */
+// Base affichée : celle du service si elle existe, sinon la base publiée (ou « pratique courante »).
+function mainBase(x) { return x.bases.find(b => b.source === 'service') || x.bases[0]; }
+function pubBase(x) { return x.bases.find(b => b.source !== 'service'); }
+// Même règle que outils/bases.py (appliquer) : les changements d'une fiche portent sur des rôles de séquence,
+// ils restent donc valables quand la base du service remplace la base publiée.
+function applyBase(base, f) {
+  if (f.mode === 'remplace' || f.mode === 'base') return null;
+  const lines = base.sequences.map(q => ({id: q.id, texte: q.texte, etat: ''}));
+  const by = {}; lines.forEach(l => by[l.id] = l);
+  const add = c => { const n = {id: c.id, texte: c.texte, etat: 'ajoute', pourquoi: c.pourquoi || ''}; lines.push(n); by[c.id] = n; };
+  for (const c of f.changements) {
+    const l = by[c.id];
+    if (c.op === 'retire') { if (l) { l.etat = 'retire'; l.pourquoi = c.pourquoi || ''; } }
+    else if (c.op === 'remplace') { if (l) Object.assign(l, {ancien: l.texte, texte: c.texte, etat: 'remplace', pourquoi: c.pourquoi || ''}); else add(c); }
+    else if (c.op === 'ajoute') { if (!l) add(c); }
+  }
+  return lines;
+}
+// lien gardant l'examen choisi : #/P47/x/hanche, #/r/12/x/hanche
+function withEx(h, id) { return BASE[id] && /^#\/(P\d{1,3}|r\/\d+)(\/v\/\d+)?$/.test(h) ? h + '/x/' + id : h; }
+function srcList(chapitre, nums) {
+  const l = CH[chapitre].sources.filter(q => nums.includes(q.n));
+  return l.length ? `<ol class="src">${l.map(q => `<li value="${q.n}">${E(q.titre)} ${/^https?:/.test(q.lien) ? `<a href="${E(q.lien)}" target="_blank" rel="noopener">lien</a>` : E(q.lien)}</li>`).join('')}</ol>` : '';
+}
+function baseSeqs(b, chk) { return b.sequences.map(q => `<li>${chk ? '<input type="checkbox" aria-label="fait">' : '<span class="nochk">·</span>'}${clipLi(q.texte)}</li>`).join(''); }
+// base publiée repliée quand le service a sa base : différences signalées
+function pubFold(x) {
+  const sv = x.bases.find(b => b.source === 'service'), pb = pubBase(x);
+  if (!sv || !pb) return '';
+  const svBy = {}; sv.sequences.forEach(q => svBy[q.id] = q);
+  const pbIds = new Set(pb.sequences.map(q => q.id));
+  const rows = pb.sequences.map(q => {
+    const o = svBy[q.id];
+    const flag = !o ? '<span class="rmv">absent de la base du service</span>' : o.texte !== q.texte ? `<span class="repl">service</span><span class="sub2">${rich(o.texte)}</span>` : '';
+    return `<li><span class="nochk">·</span><span class="col">${rich(q.texte)}${flag}</span></li>`;
+  }).join('');
+  const extra = sv.sequences.filter(q => !pbIds.has(q.id)).map(q => `<li><span class="nochk">+</span><span class="col">${rich(q.texte)}<span class="added">propre au service</span></span></li>`).join('');
+  return `<details class="fold"><summary>${E(pb.etiquette)}</summary><div class="body"><div class="small">${rich(pb.reference)}</div><ul class="chk">${rows}${extra}</ul>
+    ${pb.notes.length ? `<ul>${pb.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>` : ''}${srcList(x.chapitre, pb.sources_citees)}</div></details>`;
+}
+function baseCard(x) {
+  const b = mainBase(x);
+  const notes = b.notes.length || b.sources_citees.length ? `<details class="fold" style="margin:8px 0 0"><summary>Notes et sources de la base</summary><div class="body"><ul>${b.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>${srcList(x.chapitre, b.sources_citees)}</div></details>` : '';
+  return `<div class="card" id="baseCard"><div class="bt">Protocole de base — ${E(b.etiquette)}</div>
+    <div class="small clip" data-clip>${rich(b.reference)}</div><ul class="chk" id="baseSeqs">${baseSeqs(b, true)}</ul>${notes}</div>${pubFold(x)}`;
+}
+// socle d'une fiche ouverte depuis un examen : la base, avec les changements de l'indication marqués
+function baseSocle(x, p) {
+  const f = x.fiches[p.id], b = mainBase(x);
+  const L = applyBase(b, f);
+  const cle = new Set(p.socle.filter(q => q.cle).map(q => q.texte));
+  const mark = {ajoute: '<span class="added">ajouté</span>', remplace: '<span class="repl">remplacé</span>', retire: '<span class="rmv">retiré</span>'};
+  return L.map(l => {
+    const k = cle.has(l.texte) && l.etat !== 'retire' ? ' <span class="key">clé</span>' : '';
+    const why = l.pourquoi ? `<span class="sub2 clip" data-clip>${rich(l.pourquoi)}</span>` : '';
+    if (l.etat === 'retire') return `<li data-etat="retire"><span class="nochk">–</span><span class="col"><span class="clip gone" data-clip>${rich(l.texte)}</span>${mark.retire}${why}</span></li>`;
+    const old = l.etat === 'remplace' ? `<span class="sub2 clip" data-clip>au lieu de : <span class="gone">${rich(l.ancien)}</span></span>` : '';
+    return `<li data-etat="${l.etat}"><input type="checkbox" aria-label="fait"><span class="col">${clipLi(l.texte, k)}${l.etat ? mark[l.etat] : ''}${old}${why}</span></li>`;
+  }).join('');
+}
 
 /* ---------------- onglets et saisie ---------------- */
 let TAB = 'sit';
@@ -411,7 +482,7 @@ function onInd() {
   // hors examen : seulement si le livre répond mieux ailleurs que dans cet examen
   const outside = glob.filter(x => !targetsIn(x.d, set).length && better(x, inside[0])).slice(0, 3);
   // le choix ouvre exactement la ligne touchée (ligne d'index, fiche ou variante)
-  const items = inside.map(x => sugItem(x, true)).concat(outside.map(x => sugItem(x, false)));
+  const items = inside.map(x => { const it = sugItem(x, true); it.href = withEx(it.href, EX.id); return it; }).concat(outside.map(x => sugItem(x, false)));
   items.push({t: `Chercher « ${E(q)} » dans ${E(EX.label)}`, s: '', href: `#/e/${EX.id}/${encodeURIComponent(EX.label)}/${encodeURIComponent(q)}`});
   renderSugs($('sInd'), items, inside.length ? (inside[0].partial ? 'Correspondance partielle' : '') : 'Aucune indication de cet examen ne contient ces mots');
 }
@@ -433,7 +504,7 @@ function homeView() {
   main().innerHTML = `<div class="card home">
     <h2>Trois façons d'entrer</h2>
     <p><b>Situation</b> : tapez la situation clinique (2–3 lettres suffisent).</p>
-    <p><b>Examen demandé</b> : l'examen écrit sur la demande ; ses indications du livre s'affichent, à toucher ou à filtrer par un mot. L'app reste dans cet examen et signale si le livre aurait choisi autrement.</p>
+    <p><b>Examen demandé</b> : l'examen écrit sur la demande ; son protocole de base (quand le livre en a un) puis ses indications s'affichent, à toucher ou à filtrer par un mot. L'app reste dans cet examen et signale si le livre aurait choisi autrement.</p>
     <p><b>N° de fiche</b> : P47, M12…</p></div>
     <p class="small">${D.comptes.protocoles} protocoles · ${D.comptes.modules} modules · ${D.comptes.lignes_index} situations — livre du ${E(D.app.livre)}. Fonctionne hors ligne.</p>`;
 }
@@ -460,8 +531,9 @@ function decisionCard(p) {
   // gado hors socle : modules de la fiche qui ajoutent du gado, puis renvoi au cadre « Deux options »
   const mg = d.injection === 'sans' ? (d.modules_gado || []) : [];
   const parts = mg.map(m => `module ${rich(m.texte)} (${rich(m.si)})`);
-  if (d.option_gado) parts.push('voir « Deux options »');
-  const opt = parts.length ? ' · gado : ' + parts.join(' ; ') : '';
+  // socle injecté : le cadre jaune propose de se passer du gado ; socle sans injection : il propose le gado
+  if (d.option_gado && d.injection !== 'avec') parts.push('voir « Deux options »');
+  const opt = d.option_gado && d.injection === 'avec' ? ' · sans gado possible : voir « Deux options »' : parts.length ? ' · gado : ' + parts.join(' ; ') : '';
   const gado = (d.injection === 'avec' || d.option_gado || mg.length)
     ? `<div class="small" style="margin-top:4px">Gado seulement en l'absence de contre-indication — <a href="${INJECTION_APP}" target="_blank" rel="noopener">app Injection</a></div>` : '';
   return `<div class="card dec"><h2><span class="tag tP">${p.id}</span>${E(p.titre)}</h2>
@@ -497,6 +569,16 @@ function protoView(p, ctx) {
   const vv = vk === null ? null : p.variantes[vk];
   const ficheSocle = p.socle.map((s, i) => `<li><input type="checkbox" aria-label="fait">${clipLi(s.texte, s.cle ? ' <span class="key">clé</span>' : '')}</li>`).join('');
   const socle = vv ? vv.socle.map(t => `<li><input type="checkbox" aria-label="fait">${clipLi(t)}</li>`).join('') : ficheSocle;
+  // ouverte depuis un examen qui a une base : base + changements de l'indication, ou « remplace toute la base »
+  const bx = !vv && ctx && ctx.exam && BASE[ctx.exam] && BASE[ctx.exam].fiches[p.id] ? BASE[ctx.exam] : null;
+  const bf = bx ? bx.fiches[p.id] : null;
+  const bm = bx ? mainBase(bx) : null;
+  const exLine = bx ? `<div class="info" id="exCtx"><div class="small">Examen demandé</div><div class="row" data-href="#/x/${bx.id}/"><div class="tx"><b>${E(bx.nom)}</b><div class="small">${bf.mode === 'base' ? 'cette fiche est la base de l\'examen' : bf.mode === 'remplace' ? 'cette indication remplace toute la base' : 'base de l\'examen + changements de cette indication'}</div></div><span class="go">›</span></div></div>` : '';
+  const repl = bx && bf.mode === 'remplace' ? `<div class="alert" id="baseRepl"><b>Remplace toute la base de l'examen</b> <span class="clip" data-clip>${rich(bf.pourquoi)}</span></div>` : '';
+  const baseFold = bx && bf.mode !== 'base' ? `<details class="fold" id="baseFold"><summary>${bf.mode === 'remplace' ? 'Base de l\'examen (non utilisée ici)' : 'Base de l\'examen, sans changement'}</summary><div class="body"><div class="small">${E(bm.etiquette)} — ${rich(bm.reference)}</div><ul class="chk">${baseSeqs(bm, false)}</ul></div></details>` : '';
+  const ficheSocleFold = bx && bf.mode === 'modifie' ? `<details class="fold"><summary>Socle de la fiche ${p.id} (livre)</summary><div class="body"><ul class="chk">${p.socle.map(q => `<li><span class="nochk">·</span>${clipLi(q.texte, q.cle ? ' <span class="key">clé</span>' : '')}</li>`).join('')}</ul></div></details>` : '';
+  const socleTitle = vv ? 'Variante « ' + E(vv.label) + ' » — séquences' : bx && bf.mode === 'modifie' ? `${E(bm.etiquette)} + changements de ${p.id}` : 'Socle — toujours';
+  const socleHtml = bx && bf.mode === 'modifie' ? baseSocle(bx, p) : null;
   const vnote = vv && (vv.note || vv.source) ? `<div class="small" style="margin-top:6px">${rich([vv.note, vv.source].filter(Boolean).join(' '))}</div>` : '';
   const ficheFold = vv ? `<details class="fold"><summary>Socle de la fiche ${p.id}</summary><div class="body"><ul class="chk">${ficheSocle}</ul></div></details>` : '';
   const opts = p.options.length ? `<details class="fold opt"><summary>Deux options</summary><div class="body"><ul>${p.options.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : '';
@@ -510,12 +592,12 @@ function protoView(p, ctx) {
   const srcs = CH[p.chapitre].sources.filter(s => p.sources_citees.includes(s.n));
   const why = `<details class="fold"><summary>Pourquoi / Sources</summary><div class="body"><ul>${p.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>
     <div class="bt" style="margin-top:10px">Sources (numérotation du chapitre ${E(chap(p.chapitre))})</div><ol class="src">${srcs.map(s => `<li value="${s.n}">${E(s.titre)} ${/^https?:/.test(s.lien) ? `<a href="${E(s.lien)}" target="_blank" rel="noopener">lien</a>` : E(s.lien)}</li>`).join('')}</ol></div></details>`;
-  main().innerHTML = `${banner}${vv ? variantCard(p, vk) : decisionCard(p)}${vv ? '' : variantList(p, null)}${enfLine}
-    <div class="card"><div class="bt">${vv ? 'Variante « ' + E(vv.label) + ' » — séquences' : 'Socle — toujours'}</div><ul class="chk" id="socle">${socle}</ul>${vnote}<ul class="chk" id="addedList"></ul></div>
+  main().innerHTML = `${banner}${exLine}${vv ? variantCard(p, vk) : decisionCard(p)}${vv ? '' : variantList(p, null)}${enfLine}${repl}
+    <div class="card"><div class="bt">${socleTitle}</div><ul class="chk" id="socle">${socleHtml || socle}</ul>${vnote}<ul class="chk" id="addedList"></ul></div>
     <div class="card"><div class="bt">Ajouter si…</div>
       <div class="field"><input id="qMod" type="text" autocomplete="off" placeholder="ce que vous voyez : masse, collection, fracture…"><button class="clear" data-clear="qMod" type="button" aria-label="Effacer">✕</button></div>
       <ul class="mods" id="modList"></ul></div>
-    ${vv ? variantList(p, vk) : ''}${ficheFold}${opts}${ret}${enf}${why}
+    ${vv ? variantList(p, vk) : ''}${ficheFold}${baseFold}${ficheSocleFold}${opts}${ret}${enf}${why}
     <p class="foot">Voir la fiche du livre : <b>${p.id}</b>, page <b>${p.page}</b> (chapitre ${E(chap(p.chapitre))}).</p>`;
   $('qMod').addEventListener('input', renderMods);
   renderMods();
@@ -560,9 +642,9 @@ function moduleView(m) {
 function rowBanner(row) {
   return `<div class="info"><div class="small">Index · ${E(chap(row.chapitre))} · ${E(row.groupe)}</div><b>${E(row.situation)}</b> → ${rich(row.protocole)}${row.remarque ? ' · ' + rich(row.remarque) : ''}</div>`;
 }
-function rowView(i) {
+function rowView(i, exam) {
   const row = D.index[i];
-  if (!row.sans_fiche && row.P.length === 1) { protoView(P[row.P[0]], {banner: rowBanner(row), v: varFor(row.P[0], row.situation)}); return; }
+  if (!row.sans_fiche && row.P.length === 1) { protoView(P[row.P[0]], {banner: rowBanner(row), v: varFor(row.P[0], row.situation), exam}); return; }
   main().innerHTML = `<div class="card dec"><div class="small">Index clinique · ${E(chap(row.chapitre))} · ${E(row.groupe)}</div>
       <div class="big">${E(row.protocole)}</div><div>${E(row.situation)}</div>${row.remarque ? `<div class="small" style="margin-top:4px">${rich(row.remarque)}</div>` : ''}
       <div>${row.P.map(pid => `<a class="btn ${row.P.length === 1 ? 'pri' : ''}" href="#/${pid}"><span class="tag tP">${pid}</span>${E(P[pid].titre)}</a>`).join('')}</div></div>
@@ -572,20 +654,21 @@ function rowView(i) {
 
 function examListView(id, label) {
   // toutes les indications du livre pour cet examen, par fiche : lignes d'index puis situations « Pour »
-  const x = EXAM[id], n = x.protocoles.length;
+  const x = EXAM[id], n = x.protocoles.length, bx = BASE[id];
+  const btag = pid => !bx || !bx.fiches[pid] ? '' : `<span class="sub2 btag2">${{remplace: 'remplace la base', base: 'base de l\'examen', modifie: 'base modifiée'}[bx.fiches[pid].mode]}</span>`;
   const blocks = x.protocoles.map(pid => {
     const p = P[pid], seen = new Set();
     const rows = D.index.map((r, i) => ({r, i})).filter(o => o.r.P.includes(pid)).map(o => {
       seen.add(norm(o.r.situation));
-      return `<div class="row" data-href="#/r/${o.i}"><div class="tx"><b>${E(o.r.situation)}</b><div class="small">→ ${E(o.r.protocole)}${o.r.remarque ? ' · ' + E(o.r.remarque) : ''}</div></div><span class="go">›</span></div>`;
+      return `<div class="row" data-href="${withEx('#/r/' + o.i, id)}"><div class="tx"><b>${E(o.r.situation)}</b><div class="small">→ ${E(o.r.protocole)}${o.r.remarque ? ' · ' + E(o.r.remarque) : ''}</div></div><span class="go">›</span></div>`;
     });
     const pour = p.pour.split(' · ').filter(t => !seen.has(norm(t))).map(t =>
-      `<div class="row" data-href="${vHref(pid, varFor(pid, t))}"><div class="tx">${E(t)}</div><span class="go">›</span></div>`);
-    const open = `<div class="row" data-href="#/${pid}"><div class="tx"><b>Ouvrir la fiche ${pid}</b></div><span class="go">›</span></div>`;
-    return `<details class="fold" ${n <= 3 ? 'open' : ''}><summary><span><span class="tag tP">${pid}</span>${E(p.titre)}</span></summary><div class="body">${n === 1 ? '' : open}${rows.join('')}${pour.join('')}</div></details>`;
+      `<div class="row" data-href="${withEx(vHref(pid, varFor(pid, t)), id)}"><div class="tx">${E(t)}</div><span class="go">›</span></div>`);
+    const open = `<div class="row" data-href="${withEx('#/' + pid, id)}"><div class="tx"><b>Ouvrir la fiche ${pid}</b></div><span class="go">›</span></div>`;
+    return `<details class="fold" ${n <= 3 ? 'open' : ''}><summary><span><span class="tag tP">${pid}</span>${E(p.titre)}${btag(pid)}</span></summary><div class="body">${n === 1 ? '' : open}${rows.join('')}${pour.join('')}</div></details>`;
   });
-  main().innerHTML = `<div class="small" style="margin:0 2px 6px">${E(label)} · ${n === 1 ? '1 fiche du livre' : n + ' fiches du livre'} — touchez une indication, ou tapez un mot ci-dessus pour filtrer.</div>
-    ${n === 1 ? `<a class="btn pri" href="#/${x.protocoles[0]}" style="margin:0 0 10px"><span class="tag tP">${x.protocoles[0]}</span>Ouvrir la fiche</a>` : ''}${blocks.join('')}`;
+  main().innerHTML = `${bx ? baseCard(bx) : ''}<div class="small" style="margin:0 2px 6px">${E(label)} · ${n === 1 ? '1 fiche du livre' : n + ' fiches du livre'} — touchez une indication, ou tapez un mot ci-dessus pour filtrer.</div>
+    ${n === 1 ? `<a class="btn pri" href="${withEx('#/' + x.protocoles[0], id)}" style="margin:0 0 10px"><span class="tag tP">${x.protocoles[0]}</span>Ouvrir la fiche</a>` : ''}${blocks.join('')}`;
   window.scrollTo(0, 0);
 }
 
@@ -615,9 +698,9 @@ function examView(id, label, ind) {
   const pid = targetsIn(top.d, set)[0];
   const rowsHtml = rows.length ? `<div class="card"><div class="bt">Index du livre dans cet examen</div>${rows.map(row => {
       const i = D.index.indexOf(row);
-      return `<div class="row" data-href="#/r/${i}"><div class="tx"><b>${E(row.situation)}</b><div class="small">→ ${rich(row.protocole)}${row.remarque ? ' · ' + rich(row.remarque) : ''}</div></div></div>`;
+      return `<div class="row" data-href="${withEx('#/r/' + i, id)}"><div class="tx"><b>${E(row.situation)}</b><div class="small">→ ${rich(row.protocole)}${row.remarque ? ' · ' + rich(row.remarque) : ''}</div></div></div>`;
     }).join('')}</div>` : '';
-  protoView(P[pid], {banner: head + alert + rowsHtml, v: (top.d.P || [])[0] === pid ? top.d.v : undefined});
+  protoView(P[pid], {banner: head + alert + rowsHtml, v: (top.d.P || [])[0] === pid ? top.d.v : undefined, exam: id});
 }
 
 function menuView() {
@@ -686,12 +769,14 @@ function motsView() {
 /* ---------------- routeur ---------------- */
 function route() {
   closeModal(); closeSugs();
-  const h = decodeURI(location.hash || '#/');
-  let m;
-  if ((m = h.match(/^#\/(P\d{1,3})$/)) && P[m[1]]) return protoView(P[m[1]]);
-  if ((m = h.match(/^#\/(P\d{1,3})\/v\/(\d+)$/)) && P[m[1]]) return protoView(P[m[1]], {v: +m[2]});
+  let h = decodeURI(location.hash || '#/');
+  let m, exam;
+  // fiche ou ligne d'index ouverte depuis un examen : …/x/<examen>
+  if ((m = h.match(/^(#\/(?:P\d{1,3}|r\/\d+)(?:\/v\/\d+)?)\/x\/([a-z0-9_]+)$/))) { h = m[1]; exam = BASE[m[2]] ? m[2] : undefined; }
+  if ((m = h.match(/^#\/(P\d{1,3})$/)) && P[m[1]]) return protoView(P[m[1]], {exam});
+  if ((m = h.match(/^#\/(P\d{1,3})\/v\/(\d+)$/)) && P[m[1]]) return protoView(P[m[1]], {v: +m[2], exam});
   if ((m = h.match(/^#\/(M\d{1,3})$/)) && M[m[1]]) return moduleView(M[m[1]]);
-  if ((m = h.match(/^#\/r\/(\d+)$/)) && D.index[+m[1]]) return rowView(+m[1]);
+  if ((m = h.match(/^#\/r\/(\d+)$/)) && D.index[+m[1]]) return rowView(+m[1], exam);
   if ((m = location.hash.match(/^#\/e\/([^/]+)\/([^/]*)\/(.+)$/))) return examView(m[1], decodeURIComponent(m[2]), decodeURIComponent(m[3]));
   if ((m = location.hash.match(/^#\/x\/([^/]+)\/([^/]*)$/)) && EXAM[m[1]]) {
     const lab = decodeURIComponent(m[2]) || EXAM[m[1]].nom;
