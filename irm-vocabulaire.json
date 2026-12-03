@@ -37,15 +37,24 @@
    "libelles": [
     "ARM cérébrale",
     "angio-IRM cérébrale",
-    "ARM du polygone de Willis",
-    "ARV cérébrale",
-    "angio-IRM veineuse cérébrale"
+    "ARM du polygone de Willis"
    ],
    "protocoles": [
     "P3",
     "P4",
     "P5",
     "P6"
+   ]
+  },
+  {
+   "id": "arv_cerebrale",
+   "nom": "ARV cérébrale",
+   "libelles": [
+    "ARV cérébrale",
+    "angio-IRM veineuse cérébrale"
+   ],
+   "protocoles": [
+    "P4"
    ]
   },
   {

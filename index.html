@@ -575,7 +575,10 @@ function protoView(p, ctx) {
   const bx = !vv && ctx && ctx.exam && BASE[ctx.exam] && BASE[ctx.exam].fiches[p.id] ? BASE[ctx.exam] : null;
   const bf = bx ? bx.fiches[p.id] : null;
   const bm = bx ? mainBase(bx) : null;
-  const exLine = bx ? `<div class="info" id="exCtx"><div class="small">Examen demandé</div><div class="row" data-href="#/x/${bx.id}/"><div class="tx"><b>${E(bx.nom)}</b><div class="small">${bf.mode === 'base' ? 'cette fiche est la base de l\'examen' : bf.mode === 'remplace' ? 'cette indication remplace toute la base' : bf.changements.length ? 'base de l\'examen + changements de cette indication' : 'cette indication utilise la base telle quelle'}</div></div><span class="go">›</span></div></div>` : '';
+  // variante ouverte depuis un examen : elle garde ses propres séquences, mais la ligne « Examen demandé » reste
+  const vx = vv && ctx && ctx.exam && BASE[ctx.exam] && BASE[ctx.exam].fiches[p.id] ? BASE[ctx.exam] : null;
+  const exLine = vx ? `<div class="info" id="exCtx"><div class="small">Examen demandé</div><div class="row" data-href="#/x/${vx.id}/"><div class="tx"><b>${E(vx.nom)}</b><div class="small">variante : ses propres séquences</div></div><span class="go">›</span></div></div>`
+    : bx ? `<div class="info" id="exCtx"><div class="small">Examen demandé</div><div class="row" data-href="#/x/${bx.id}/"><div class="tx"><b>${E(bx.nom)}</b><div class="small">${bf.mode === 'base' ? 'cette fiche est la base de l\'examen' : bf.mode === 'remplace' ? 'cette indication remplace toute la base' : bf.changements.length ? 'base de l\'examen + changements de cette indication' : 'cette indication utilise la base telle quelle'}</div></div><span class="go">›</span></div></div>` : '';
   const repl = bx && bf.mode === 'remplace' ? `<div class="alert" id="baseRepl"><b>Remplace toute la base de l'examen</b> <span class="clip" data-clip>${rich(bf.pourquoi)}</span></div>` : '';
   const baseFold = bx && bf.mode !== 'base' ? `<details class="fold" id="baseFold"><summary>${bf.mode === 'remplace' ? 'Base de l\'examen (non utilisée ici)' : 'Base de l\'examen, sans changement'}</summary><div class="body"><div class="small">${E(bm.etiquette)} — ${rich(bm.reference)}</div><ul class="chk">${baseSeqs(bm, false)}</ul>${baseOpts(bm)}</div></details>` : '';
   const ficheSocleFold = bx && bf.mode === 'modifie' ? `<details class="fold"><summary>Socle de la fiche ${p.id} (livre)</summary><div class="body"><ul class="chk">${p.socle.map(q => `<li><span class="nochk">·</span>${clipLi(q.texte, q.cle ? ' <span class="key">clé</span>' : '')}</li>`).join('')}</ul></div></details>` : '';
@@ -649,7 +652,7 @@ function rowView(i, exam) {
   if (!row.sans_fiche && row.P.length === 1) { protoView(P[row.P[0]], {banner: rowBanner(row), v: varFor(row.P[0], row.situation), exam}); return; }
   main().innerHTML = `<div class="card dec"><div class="small">Index clinique · ${E(chap(row.chapitre))} · ${E(row.groupe)}</div>
       <div class="big">${E(row.protocole)}</div><div>${E(row.situation)}</div>${row.remarque ? `<div class="small" style="margin-top:4px">${rich(row.remarque)}</div>` : ''}
-      <div>${row.P.map(pid => `<a class="btn ${row.P.length === 1 ? 'pri' : ''}" href="#/${pid}"><span class="tag tP">${pid}</span>${E(P[pid].titre)}</a>`).join('')}</div></div>
+      <div>${row.P.map(pid => `<a class="btn ${row.P.length === 1 ? 'pri' : ''}" href="${exam && BASE[exam] && BASE[exam].fiches[pid] ? withEx('#/' + pid, exam) : '#/' + pid}"><span class="tag tP">${pid}</span>${E(P[pid].titre)}</a>`).join('')}</div></div>
     <p class="foot">Livre : index clinique du chapitre ${E(chap(row.chapitre))}, page <b>${row.page}</b>.</p>`;
   window.scrollTo(0, 0);
 }
