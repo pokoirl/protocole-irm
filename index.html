@@ -382,10 +382,17 @@ function pubFold(x) {
 }
 // cadre jaune d'une base : deux sociétés divergent (la recommandée d'abord)
 function baseOpts(b, id) { return (b.options || []).length ? `<details class="fold opt" ${id ? `id="${id}"` : ''} style="margin:8px 0 0"><summary>Deux options</summary><div class="body"><ul>${b.options.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : ''; }
+// titre de la carte de la base, sans répéter « base » (« Protocole de base — Base : … »)
+function baseTitle(b) {
+  if (b.source === 'publiée') return 'Protocole de base publié';
+  if (b.source === 'service') return 'Protocole de base du service';
+  if (b.source === 'fiche') return 'Protocole de base = ' + b.etiquette.replace(/^Base\s*=\s*/, '');
+  return 'Protocole de base — ' + b.source;
+}
 function baseCard(x) {
   const b = mainBase(x);
   const notes = b.notes.length || b.sources_citees.length ? `<details class="fold" style="margin:8px 0 0"><summary>Notes et sources de la base</summary><div class="body"><ul>${b.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>${srcList(x.chapitre, b.sources_citees)}</div></details>` : '';
-  return `<div class="card" id="baseCard"><div class="bt">Protocole de base — ${E(b.etiquette)}</div>
+  return `<div class="card" id="baseCard"><div class="bt">${E(baseTitle(b))}</div>
     <div class="small clip" data-clip>${rich(b.reference)}</div><ul class="chk" id="baseSeqs">${baseSeqs(b, true)}</ul>${baseOpts(b, 'baseOpts')}${notes}</div>${pubFold(x)}`;
 }
 // socle d'une fiche ouverte depuis un examen : la base, avec les changements de l'indication marqués
