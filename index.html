@@ -375,14 +375,16 @@ function pubFold(x) {
     return `<li><span class="nochk">·</span><span class="col">${rich(q.texte)}${flag}</span></li>`;
   }).join('');
   const extra = sv.sequences.filter(q => !pbIds.has(q.id)).map(q => `<li><span class="nochk">+</span><span class="col">${rich(q.texte)}<span class="added">propre au service</span></span></li>`).join('');
-  return `<details class="fold"><summary>${E(pb.etiquette)}</summary><div class="body"><div class="small">${rich(pb.reference)}</div><ul class="chk">${rows}${extra}</ul>
+  return `<details class="fold"><summary>${E(pb.etiquette)}</summary><div class="body"><div class="small">${rich(pb.reference)}</div><ul class="chk">${rows}${extra}</ul>${baseOpts(pb)}
     ${pb.notes.length ? `<ul>${pb.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>` : ''}${srcList(x.chapitre, pb.sources_citees)}</div></details>`;
 }
+// cadre jaune d'une base : deux sociétés divergent (la recommandée d'abord)
+function baseOpts(b, id) { return (b.options || []).length ? `<details class="fold opt" ${id ? `id="${id}"` : ''} style="margin:8px 0 0"><summary>Deux options</summary><div class="body"><ul>${b.options.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : ''; }
 function baseCard(x) {
   const b = mainBase(x);
   const notes = b.notes.length || b.sources_citees.length ? `<details class="fold" style="margin:8px 0 0"><summary>Notes et sources de la base</summary><div class="body"><ul>${b.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>${srcList(x.chapitre, b.sources_citees)}</div></details>` : '';
   return `<div class="card" id="baseCard"><div class="bt">Protocole de base — ${E(b.etiquette)}</div>
-    <div class="small clip" data-clip>${rich(b.reference)}</div><ul class="chk" id="baseSeqs">${baseSeqs(b, true)}</ul>${notes}</div>${pubFold(x)}`;
+    <div class="small clip" data-clip>${rich(b.reference)}</div><ul class="chk" id="baseSeqs">${baseSeqs(b, true)}</ul>${baseOpts(b, 'baseOpts')}${notes}</div>${pubFold(x)}`;
 }
 // socle d'une fiche ouverte depuis un examen : la base, avec les changements de l'indication marqués
 function baseSocle(x, p) {
@@ -573,11 +575,11 @@ function protoView(p, ctx) {
   const bx = !vv && ctx && ctx.exam && BASE[ctx.exam] && BASE[ctx.exam].fiches[p.id] ? BASE[ctx.exam] : null;
   const bf = bx ? bx.fiches[p.id] : null;
   const bm = bx ? mainBase(bx) : null;
-  const exLine = bx ? `<div class="info" id="exCtx"><div class="small">Examen demandé</div><div class="row" data-href="#/x/${bx.id}/"><div class="tx"><b>${E(bx.nom)}</b><div class="small">${bf.mode === 'base' ? 'cette fiche est la base de l\'examen' : bf.mode === 'remplace' ? 'cette indication remplace toute la base' : 'base de l\'examen + changements de cette indication'}</div></div><span class="go">›</span></div></div>` : '';
+  const exLine = bx ? `<div class="info" id="exCtx"><div class="small">Examen demandé</div><div class="row" data-href="#/x/${bx.id}/"><div class="tx"><b>${E(bx.nom)}</b><div class="small">${bf.mode === 'base' ? 'cette fiche est la base de l\'examen' : bf.mode === 'remplace' ? 'cette indication remplace toute la base' : bf.changements.length ? 'base de l\'examen + changements de cette indication' : 'cette indication utilise la base telle quelle'}</div></div><span class="go">›</span></div></div>` : '';
   const repl = bx && bf.mode === 'remplace' ? `<div class="alert" id="baseRepl"><b>Remplace toute la base de l'examen</b> <span class="clip" data-clip>${rich(bf.pourquoi)}</span></div>` : '';
-  const baseFold = bx && bf.mode !== 'base' ? `<details class="fold" id="baseFold"><summary>${bf.mode === 'remplace' ? 'Base de l\'examen (non utilisée ici)' : 'Base de l\'examen, sans changement'}</summary><div class="body"><div class="small">${E(bm.etiquette)} — ${rich(bm.reference)}</div><ul class="chk">${baseSeqs(bm, false)}</ul></div></details>` : '';
+  const baseFold = bx && bf.mode !== 'base' ? `<details class="fold" id="baseFold"><summary>${bf.mode === 'remplace' ? 'Base de l\'examen (non utilisée ici)' : 'Base de l\'examen, sans changement'}</summary><div class="body"><div class="small">${E(bm.etiquette)} — ${rich(bm.reference)}</div><ul class="chk">${baseSeqs(bm, false)}</ul>${baseOpts(bm)}</div></details>` : '';
   const ficheSocleFold = bx && bf.mode === 'modifie' ? `<details class="fold"><summary>Socle de la fiche ${p.id} (livre)</summary><div class="body"><ul class="chk">${p.socle.map(q => `<li><span class="nochk">·</span>${clipLi(q.texte, q.cle ? ' <span class="key">clé</span>' : '')}</li>`).join('')}</ul></div></details>` : '';
-  const socleTitle = vv ? 'Variante « ' + E(vv.label) + ' » — séquences' : bx && bf.mode === 'modifie' ? `${E(bm.etiquette)} + changements de ${p.id}` : 'Socle — toujours';
+  const socleTitle = vv ? 'Variante « ' + E(vv.label) + ' » — séquences' : bx && bf.mode === 'modifie' ? (applyBase(bm, bf).some(l => l.etat) ? `${E(bm.etiquette)} + changements de ${p.id}` : `${E(bm.etiquette)} — ${p.id} identique`) : 'Socle — toujours';
   const socleHtml = bx && bf.mode === 'modifie' ? baseSocle(bx, p) : null;
   const vnote = vv && (vv.note || vv.source) ? `<div class="small" style="margin-top:6px">${rich([vv.note, vv.source].filter(Boolean).join(' '))}</div>` : '';
   const ficheFold = vv ? `<details class="fold"><summary>Socle de la fiche ${p.id}</summary><div class="body"><ul class="chk">${ficheSocle}</ul></div></details>` : '';
@@ -655,7 +657,7 @@ function rowView(i, exam) {
 function examListView(id, label) {
   // toutes les indications du livre pour cet examen, par fiche : lignes d'index puis situations « Pour »
   const x = EXAM[id], n = x.protocoles.length, bx = BASE[id];
-  const btag = pid => !bx || !bx.fiches[pid] ? '' : `<span class="sub2 btag2">${{remplace: 'remplace la base', base: 'base de l\'examen', modifie: 'base modifiée'}[bx.fiches[pid].mode]}</span>`;
+  const btag = pid => !bx || !bx.fiches[pid] ? '' : `<span class="sub2 btag2">${bx.fiches[pid].mode === 'modifie' && !bx.fiches[pid].changements.length ? 'identique à la base' : {remplace: 'remplace la base', base: 'base de l\'examen', modifie: 'base modifiée'}[bx.fiches[pid].mode]}</span>`;
   const blocks = x.protocoles.map(pid => {
     const p = P[pid], seen = new Set();
     const rows = D.index.map((r, i) => ({r, i})).filter(o => o.r.P.includes(pid)).map(o => {
