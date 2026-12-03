@@ -381,7 +381,7 @@ function pubFold(x) {
     ${pb.notes.length ? `<ul>${pb.notes.map(n => `<li>${rich(n)}</li>`).join('')}</ul>` : ''}${srcList(x.chapitre, pb.sources_citees)}</div></details>`;
 }
 // cadre jaune d'une base : deux sociétés divergent (la recommandée d'abord)
-function baseOpts(b, id) { return (b.options || []).length ? `<details class="fold opt" ${id ? `id="${id}"` : ''} style="margin:8px 0 0"><summary>Deux options</summary><div class="body"><ul>${b.options.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : ''; }
+function baseOpts(b, id) { return (b.options || []).length ? `<details class="fold opt" ${id ? `id="${id}"` : ''} style="margin:8px 0 0"><summary>${E(b.options_titre || 'Deux options')}</summary><div class="body"><ul>${b.options.map(o => `<li>${rich(o)}</li>`).join('')}</ul></div></details>` : ''; }
 // titre de la carte de la base, sans répéter « base » (« Protocole de base — Base : … »)
 function baseTitle(b) {
   if (b.source === 'publiée') return 'Protocole de base publié';

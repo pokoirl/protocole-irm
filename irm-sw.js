@@ -4,7 +4,7 @@
 // Mise à jour des données seules (protocoles-irm.json, irm-vocabulaire.json, irm-version.json) :
 //   ce fichier ne change pas ; le bouton demande « rafraichir » et les fichiers sont retéléchargés.
 // Modification de index.html ou de ce fichier : changer V pour que le téléphone installe la nouvelle version.
-const V = 'protocoles-irm-1.12';
+const V = 'protocoles-irm-1.13';
 const FILES = ['./', 'index.html', 'protocoles-irm.json', 'irm-vocabulaire.json', 'irm-manifest.webmanifest',
   'irm-icon-192.png', 'irm-icon-512.png', 'irm-icon-180.png'];
 const good = r => r && r.ok && r.type === 'basic' && !r.redirected;
